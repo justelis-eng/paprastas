@@ -381,6 +381,14 @@ public class AdminActivity extends Activity {
                 if (!Ui.start(AdminActivity.this, i)) Ui.start(AdminActivity.this, new Intent(Settings.ACTION_SETTINGS));
             }
         });
+        button("Allow Paprastas to reopen itself after updates (one-time)", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:" + getPackageName()));
+                if (!Ui.start(AdminActivity.this, i)) Ui.start(AdminActivity.this, new Intent(Settings.ACTION_SETTINGS));
+            }
+        });
         button("Check for updates now", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -827,6 +835,8 @@ public class AdminActivity extends Activity {
         updateLabel.setText("This phone: version " + Updater.currentVersionName(this)
                 + (Ui.smsReaderAvailable(this) ? " (full)" : " (no SMS reader)")
                 + "\nInstalling updates allowed: " + (Updater.canInstall(this) ? "✓" : "✗ (tap the button below once)")
+                + "\nReopens itself after updates: " + (UpdatedReceiver.canReopen(this) ? "✓" : "✗ (tap the button below once)")
+                + "\nAutomatic updates install only while the screen is off."
                 + (last.isEmpty() ? "" : "\nLast check: " + last));
         updateSourceButton.setText(Updater.configured()
                 ? "Update source: " + Prefs.updateSource : "Update source: not set (tap to set)");

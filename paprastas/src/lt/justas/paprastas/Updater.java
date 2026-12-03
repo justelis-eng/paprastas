@@ -73,6 +73,14 @@ final class Updater {
         }
     }
 
+    static boolean isScreenOn(Context c) {
+        try {
+            return ((android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE)).isInteractive();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     static boolean canInstall(Context c) {
         if (Build.VERSION.SDK_INT < 26) return true;
         try {
@@ -119,6 +127,13 @@ final class Updater {
             int cur = currentVersion(c);
             if (info.versionCode <= cur) {
                 String s = "Up to date (" + currentVersionName(c) + ").";
+                setStatus(c, s);
+                return s;
+            }
+            if (!manual && isScreenOn(c)) {
+                // Never swap the app while she is using the phone: retry at the next check.
+                sp(c).edit().putLong("lastCheck", 0).apply();
+                String s = "Version " + info.versionName + " is ready; it will install when the screen is off.";
                 setStatus(c, s);
                 return s;
             }
