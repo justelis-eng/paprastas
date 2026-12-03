@@ -1,0 +1,213 @@
+package lt.justas.paprastas;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** All launcher settings, stored on the phone. Changed from the helper screen. */
+final class Prefs {
+    static final int MAX_PEOPLE = 6;
+    static final int MAX_QUICK = 10;
+    static final String PEOPLE_HOME = "people";
+    static final String PEOPLE_QUICK = "quickPeople";
+
+    static int maxTapMs;      // touches held longer than this are ignored (resting grip)
+    static int debounceMs;    // after a tap, ignore further taps for this long
+    static int edgeDp;        // dead zone at the sides and bottom of the screen
+    static int torchMinutes;  // flashlight turns itself off after this (0 = never)
+    static int textScale;     // tile text size, percent
+    static int lowBatteryPct; // show "Įkraukite telefoną" at or below this (0 = off)
+    static boolean confirmCalls;
+    static boolean showWeather;
+    static String wxPlace;    // "" = weather not set up
+    static double wxLat, wxLon;
+    static boolean showCall, showSms, showCamera, showPhotos, showTorch, showPeople, showDate, showBattery;
+    static final String[] TILE_KEYS = {"call", "sms", "camera", "photos", "torch", "people"};
+    static String tileOrder;  // comma-separated TILE_KEYS
+    static final String BUILTIN = "builtin";
+    static String callApp;    // BUILTIN, "package/class", or "" = auto (True Phone, else dialer)
+    static String smsApp;     // BUILTIN, "package/class", or "" = auto (default SMS app)
+    static String updateSource; // GitHub "user/repo" (or https URL to paprastas.json); "" = no updates
+    static boolean autoUpdate;
+
+    static final class Person {
+        String name = "";
+        String number = "";
+        String photo = "";
+    }
+
+    private Prefs() {}
+
+    private static SharedPreferences sp(Context c) {
+        return c.getSharedPreferences("settings", Context.MODE_PRIVATE);
+    }
+
+    static void load(Context c) {
+        SharedPreferences p = sp(c);
+        maxTapMs = p.getInt("maxTapMs", 3000);
+        debounceMs = p.getInt("debounceMs", 700);
+        edgeDp = p.getInt("edgeDp", 48);
+        torchMinutes = p.getInt("torchMinutes", 10);
+        textScale = p.getInt("textScale", 100);
+        lowBatteryPct = p.getInt("lowBatteryPct", 15);
+        confirmCalls = p.getBoolean("confirmCalls", true);
+        showWeather = p.getBoolean("showWeather", true);
+        wxPlace = p.getString("wxPlace", "");
+        wxLat = p.getFloat("wxLat", 0f);
+        wxLon = p.getFloat("wxLon", 0f);
+        showCall = p.getBoolean("showCall", true);
+        showSms = p.getBoolean("showSms", true);
+        showCamera = p.getBoolean("showCamera", true);
+        showPhotos = p.getBoolean("showPhotos", true);
+        showTorch = p.getBoolean("showTorch", true);
+        showPeople = p.getBoolean("showPeople", true);
+        tileOrder = p.getString("tileOrder", "call,sms,camera,photos,torch,people");
+        showDate = p.getBoolean("showDate", true);
+        showBattery = p.getBoolean("showBattery", true);
+        callApp = p.getString("callTarget", BUILTIN);
+        smsApp = p.getString("smsTarget", BUILTIN);
+        updateSource = p.getString("updateSource", "");
+        autoUpdate = p.getBoolean("autoUpdate", true);
+    }
+
+    static void save(Context c) {
+        sp(c).edit()
+                .putInt("maxTapMs", maxTapMs)
+                .putInt("debounceMs", debounceMs)
+                .putInt("edgeDp", edgeDp)
+                .putInt("torchMinutes", torchMinutes)
+                .putInt("textScale", textScale)
+                .putInt("lowBatteryPct", lowBatteryPct)
+                .putBoolean("confirmCalls", confirmCalls)
+                .putBoolean("showWeather", showWeather)
+                .putString("wxPlace", wxPlace == null ? "" : wxPlace)
+                .putFloat("wxLat", (float) wxLat)
+                .putFloat("wxLon", (float) wxLon)
+                .putBoolean("showCall", showCall)
+                .putBoolean("showSms", showSms)
+                .putBoolean("showCamera", showCamera)
+                .putBoolean("showPhotos", showPhotos)
+                .putBoolean("showTorch", showTorch)
+                .putBoolean("showPeople", showPeople)
+                .putString("tileOrder", tileOrder == null ? "" : tileOrder)
+                .putBoolean("showDate", showDate)
+                .putBoolean("showBattery", showBattery)
+                .putString("callTarget", callApp == null ? "" : callApp)
+                .putString("smsTarget", smsApp == null ? "" : smsApp)
+                .putString("updateSource", updateSource == null ? "" : updateSource)
+                .putBoolean("autoUpdate", autoUpdate)
+                .apply();
+    }
+
+    /** Home tile order; unknown keys dropped, missing ones appended (so new tiles appear). */
+    static List<String> tileOrderList() {
+        List<String> out = new ArrayList<String>();
+        if (tileOrder != null) {
+            for (String k : tileOrder.split(",")) {
+                k = k.trim();
+                if (java.util.Arrays.asList(TILE_KEYS).contains(k) && !out.contains(k)) out.add(k);
+            }
+        }
+        for (String k : TILE_KEYS) if (!out.contains(k)) out.add(k);
+        return out;
+    }
+
+    static void setTileOrder(List<String> order) {
+        StringBuilder sb = new StringBuilder();
+        for (String k : order) {
+            if (sb.length() > 0) sb.append(',');
+            sb.append(k);
+        }
+        tileOrder = sb.toString();
+    }
+
+    static boolean isShown(String key) {
+        if ("call".equals(key)) return showCall;
+        if ("sms".equals(key)) return showSms;
+        if ("camera".equals(key)) return showCamera;
+        if ("photos".equals(key)) return showPhotos;
+        if ("torch".equals(key)) return showTorch;
+        if ("people".equals(key)) return showPeople;
+        return false;
+    }
+
+    static void setShown(String key, boolean v) {
+        if ("call".equals(key)) showCall = v;
+        else if ("sms".equals(key)) showSms = v;
+        else if ("camera".equals(key)) showCamera = v;
+        else if ("photos".equals(key)) showPhotos = v;
+        else if ("torch".equals(key)) showTorch = v;
+        else if ("people".equals(key)) showPeople = v;
+    }
+
+    /** Clears every setting except the people list. */
+    static void resetSettings(Context c) {
+        String people = sp(c).getString(PEOPLE_HOME, "[]");
+        String quick = sp(c).getString(PEOPLE_QUICK, "[]");
+        sp(c).edit().clear().putString(PEOPLE_HOME, people).putString(PEOPLE_QUICK, quick).apply();
+        load(c);
+    }
+
+    /** Time the missed calls / messages were last looked at. First use: now (no old badges). */
+    static long seen(Context c, String key) {
+        SharedPreferences p = sp(c);
+        if (!p.contains(key)) {
+            long now = System.currentTimeMillis();
+            p.edit().putLong(key, now).apply();
+            return now;
+        }
+        return p.getLong(key, 0);
+    }
+
+    static void markSeen(Context c, String key) {
+        sp(c).edit().putLong(key, System.currentTimeMillis()).apply();
+    }
+
+    static final String SEEN_CALLS = "seenCallsAt";
+    static final String SEEN_SMS = "seenSmsAt";
+
+    static List<Person> people(Context c) {
+        return people(c, PEOPLE_HOME);
+    }
+
+    static List<Person> people(Context c, String key) {
+        List<Person> out = new ArrayList<Person>();
+        try {
+            JSONArray a = new JSONArray(sp(c).getString(key, "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                Person p = new Person();
+                p.name = o.optString("name", "");
+                p.number = o.optString("number", "");
+                p.photo = o.optString("photo", "");
+                out.add(p);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    static void savePeople(Context c, List<Person> list) {
+        savePeople(c, PEOPLE_HOME, list);
+    }
+
+    static void savePeople(Context c, String key, List<Person> list) {
+        JSONArray a = new JSONArray();
+        try {
+            for (Person p : list) {
+                JSONObject o = new JSONObject();
+                o.put("name", p.name);
+                o.put("number", p.number);
+                o.put("photo", p.photo);
+                a.put(o);
+            }
+        } catch (Exception ignored) {
+        }
+        sp(c).edit().putString(key, a.toString()).apply();
+    }
+}

@@ -1,0 +1,5 @@
+*.keystore
+*.idsig
+paprastas/build/
+release/
+Paprastas*.apk

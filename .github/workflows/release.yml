@@ -1,0 +1,42 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Android build tools
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+            android-sdk-platform-23 aapt dalvik-exchange zipalign apksigner
+
+      - name: Restore signing key
+        run: |
+          if [ -z "${{ secrets.KEYSTORE_B64 }}" ]; then echo "KEYSTORE_B64 secret is missing"; exit 1; fi
+          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > paprastas.keystore
+
+      - name: Build both variants
+        run: bash release.sh
+
+      - name: Publish release (only if the version is new)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CODE=$(python3 -c "import json;print(json.load(open('release/paprastas.json'))['versionCode'])")
+          NAME=$(python3 -c "import json;print(json.load(open('release/paprastas.json'))['versionName'])")
+          if gh release view "v$CODE" >/dev/null 2>&1; then
+            echo "v$CODE already published - bump versionCode in paprastas/AndroidManifest.xml to release."
+            exit 0
+          fi
+          gh release create "v$CODE" release/paprastas.json release/Paprastas.apk release/Paprastas_be_SMS.apk \
+            --title "Paprastas $NAME" --notes "Automatic build of version $NAME ($CODE)."
