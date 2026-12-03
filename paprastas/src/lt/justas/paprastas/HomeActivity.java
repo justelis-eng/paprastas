@@ -229,6 +229,7 @@ public class HomeActivity extends Activity {
         missedRow.setLayoutParams(mrp);
         Alerts.markUsed(this);
         AlertJob.ensureScheduled(this);
+        Alerts.announceIfUpdated(this);
         dateBox.setVisibility(Prefs.showDate ? View.VISIBLE : View.GONE);
         battery.setVisibility(Prefs.showBattery ? View.VISIBLE : View.GONE);
         buildGrid();

@@ -116,6 +116,37 @@ final class Alerts {
         return "=?UTF-8?B?" + Base64.encodeToString(s.getBytes("UTF-8"), Base64.NO_WRAP) + "?=";
     }
 
+    /**
+     * Backup for the "updated" alert: on the first start of a new version, send it if the
+     * install-result path didn't already. Call from the main thread.
+     */
+    static void announceIfUpdated(final Context c) {
+        final SharedPreferences s = st(c);
+        final int cur = Updater.currentVersion(c);
+        int last = s.getInt("lastRunVersion", 0);
+        if (last == cur) return;
+        s.edit().putInt("lastRunVersion", cur).commit();
+        if (last == 0 || cur < last) return; // first run ever, or a downgrade
+        if (!Prefs.alertUpdates || !enabled()) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                if (claimUpdateAlert(c, cur)) {
+                    Alerts.send(c, "updated to " + Updater.currentVersionName(c),
+                            "Paprastas updated itself to version " + Updater.currentVersionName(c) + ".", 3, "package", null, null);
+                }
+            }
+        }).start();
+    }
+
+    /** True for the first caller per version, so the "updated" alert is sent once. */
+    static synchronized boolean claimUpdateAlert(Context c, int version) {
+        SharedPreferences s = st(c);
+        if (s.getInt("alertedVersion", 0) >= version) return false;
+        s.edit().putInt("alertedVersion", version).commit();
+        return true;
+    }
+
     /** Runs about hourly from AlertJob (background thread). */
     static void runChecks(Context c) {
         Prefs.load(c);
