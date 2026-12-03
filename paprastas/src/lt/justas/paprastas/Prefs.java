@@ -34,6 +34,11 @@ final class Prefs {
     static String smsApp;     // BUILTIN, "package/class", or "" = auto (default SMS app)
     static String updateSource; // GitHub "user/repo" (or https URL to paprastas.json); "" = no updates
     static boolean autoUpdate;
+    static int updateEveryMin;  // auto update check interval
+    // alerts (ntfy)
+    static boolean alertsOn, alertUpdates;
+    static String ntfyTopic, ntfyServer, phoneName;
+    static int alertBatteryPct, alertIdleHours, alertSilentHours;
 
     static final class Person {
         String name = "";
@@ -73,6 +78,15 @@ final class Prefs {
         smsApp = p.getString("smsTarget", BUILTIN);
         updateSource = p.getString("updateSource", "");
         autoUpdate = p.getBoolean("autoUpdate", true);
+        updateEveryMin = p.getInt("updateEveryMin", 180);
+        alertsOn = p.getBoolean("alertsOn", false);
+        alertUpdates = p.getBoolean("alertUpdates", true);
+        ntfyTopic = p.getString("ntfyTopic", "");
+        ntfyServer = p.getString("ntfyServer", "https://ntfy.sh");
+        phoneName = p.getString("phoneName", "Paprastas");
+        alertBatteryPct = p.getInt("alertBatteryPct", 15);
+        alertIdleHours = p.getInt("alertIdleHours", 24);
+        alertSilentHours = p.getInt("alertSilentHours", 24);
     }
 
     static void save(Context c) {
@@ -101,6 +115,15 @@ final class Prefs {
                 .putString("smsTarget", smsApp == null ? "" : smsApp)
                 .putString("updateSource", updateSource == null ? "" : updateSource)
                 .putBoolean("autoUpdate", autoUpdate)
+                .putInt("updateEveryMin", updateEveryMin)
+                .putBoolean("alertsOn", alertsOn)
+                .putBoolean("alertUpdates", alertUpdates)
+                .putString("ntfyTopic", ntfyTopic == null ? "" : ntfyTopic)
+                .putString("ntfyServer", ntfyServer == null ? "" : ntfyServer)
+                .putString("phoneName", phoneName == null ? "" : phoneName)
+                .putInt("alertBatteryPct", alertBatteryPct)
+                .putInt("alertIdleHours", alertIdleHours)
+                .putInt("alertSilentHours", alertSilentHours)
                 .apply();
     }
 

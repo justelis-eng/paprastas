@@ -30,7 +30,11 @@ public class PhotosActivity extends Activity {
 
     private ImageView image;
     private TextView counter, message;
-    private BigButton prev, next;
+    private BigButton prev, next, zoomIn, zoomOut;
+    private TextView zoomHint;
+    private Bitmap current;
+    private int zoomLevel;
+    private float focusX, focusY, curScale, curTx, curTy;
 
     private long[] ids = new long[0];
     private int[] rotations = new int[0];
@@ -53,8 +57,36 @@ public class PhotosActivity extends Activity {
 
         FrameLayout imageBox = new FrameLayout(this);
         image = new ImageView(this);
-        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setScaleType(ImageView.ScaleType.MATRIX);
+        image.setOnTouchListener(new View.OnTouchListener() {
+            private long downAt;
+            private float dx, dy;
+
+            @Override
+            public boolean onTouch(View v, android.view.MotionEvent e) {
+                if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                    downAt = e.getEventTime();
+                    dx = e.getX();
+                    dy = e.getY();
+                } else if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                    if (zoomLevel > 0 && e.getEventTime() - downAt <= Prefs.maxTapMs) moveFocusTo(dx, dy);
+                }
+                return true;
+            }
+        });
+        image.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                applyMatrix();
+            }
+        });
         imageBox.addView(image, new FrameLayout.LayoutParams(-1, -1));
+        zoomHint = Ui.text(this, "Palieskite vietą, kurią norite pamatyti", 20, Color.WHITE, false);
+        zoomHint.setBackgroundColor(0xAA000000);
+        int zp = Ui.dp(this, 8);
+        zoomHint.setPadding(zp * 2, zp, zp * 2, zp);
+        zoomHint.setVisibility(View.GONE);
+        imageBox.addView(zoomHint, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         counter = Ui.text(this, "", 20, 0xFFBBBBBB, false);
         counter.setBackgroundColor(0x88000000);
         int cp = Ui.dp(this, 6);
@@ -100,7 +132,31 @@ public class PhotosActivity extends Activity {
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, -1, 1f);
         nlp.leftMargin = gap;
         row.addView(next, nlp);
-        controls.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(this, 150)));
+        controls.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(this, 120)));
+
+        LinearLayout zoomRow = new LinearLayout(this);
+        zoomRow.setOrientation(LinearLayout.HORIZONTAL);
+        zoomOut = new BigButton(this).set("➖", "Mažinti", 0xFF37474F, Color.WHITE).sizes(34, 24).row(true);
+        zoomOut.onTap(new BigButton.Action() {
+            @Override
+            public void run() {
+                setZoom(zoomLevel - 1);
+            }
+        });
+        zoomIn = new BigButton(this).set("➕", "Didinti", 0xFF37474F, Color.WHITE).sizes(34, 24).row(true);
+        zoomIn.onTap(new BigButton.Action() {
+            @Override
+            public void run() {
+                setZoom(zoomLevel + 1);
+            }
+        });
+        zoomRow.addView(zoomOut, new LinearLayout.LayoutParams(0, -1, 1f));
+        LinearLayout.LayoutParams zl = new LinearLayout.LayoutParams(0, -1, 1f);
+        zl.leftMargin = gap;
+        zoomRow.addView(zoomIn, zl);
+        LinearLayout.LayoutParams zrl = new LinearLayout.LayoutParams(-1, Ui.dp(this, 84));
+        zrl.topMargin = gap;
+        controls.addView(zoomRow, zrl);
 
         BigButton back = new BigButton(this).set(null, "◀  Grįžti", Ui.GREY, Color.WHITE);
         back.onTap(new BigButton.Action() {
@@ -109,13 +165,63 @@ public class PhotosActivity extends Activity {
                 finish();
             }
         });
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 90));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 76));
         blp.topMargin = gap;
         controls.addView(back, blp);
 
         setContentView(root);
         prev.setEnabled(false);
         next.setEnabled(false);
+        updateZoomButtons();
+    }
+
+    // ---------------------------------------------------------------- zoom
+
+    private static final float[] ZOOMS = {1f, 1.5f, 2f, 3f, 4f};
+
+    private void setZoom(int level) {
+        if (current == null) return;
+        level = Math.max(0, Math.min(ZOOMS.length - 1, level));
+        if (level == 0) {
+            focusX = current.getWidth() / 2f;
+            focusY = current.getHeight() / 2f;
+        }
+        zoomLevel = level;
+        applyMatrix();
+        updateZoomButtons();
+    }
+
+    private void updateZoomButtons() {
+        zoomOut.setEnabled(current != null && zoomLevel > 0);
+        zoomIn.setEnabled(current != null && zoomLevel < ZOOMS.length - 1);
+        zoomHint.setVisibility(current != null && zoomLevel > 0 ? View.VISIBLE : View.GONE);
+    }
+
+    /** Fits the photo, scales it by the zoom level around the focus point, keeps the edges on screen. */
+    private void applyMatrix() {
+        if (current == null) return;
+        float vw = image.getWidth(), vh = image.getHeight();
+        if (vw <= 0 || vh <= 0) return;
+        float bw = current.getWidth(), bh = current.getHeight();
+        float s = Math.min(vw / bw, vh / bh) * ZOOMS[zoomLevel];
+        float dw = bw * s, dh = bh * s;
+        float tx = dw <= vw ? (vw - dw) / 2f : Math.max(vw - dw, Math.min(0, vw / 2f - focusX * s));
+        float ty = dh <= vh ? (vh - dh) / 2f : Math.max(vh - dh, Math.min(0, vh / 2f - focusY * s));
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.setScale(s, s);
+        m.postTranslate(tx, ty);
+        image.setImageMatrix(m);
+        curScale = s;
+        curTx = tx;
+        curTy = ty;
+    }
+
+    /** Tap on the zoomed photo: show that spot in the middle. */
+    private void moveFocusTo(float x, float y) {
+        if (current == null || curScale <= 0) return;
+        focusX = Math.max(0, Math.min(current.getWidth(), (x - curTx) / curScale));
+        focusY = Math.max(0, Math.min(current.getHeight(), (y - curTy) / curScale));
+        applyMatrix();
     }
 
     @Override
@@ -194,6 +300,8 @@ public class PhotosActivity extends Activity {
     private void show() {
         if (ids.length == 0) {
             image.setImageDrawable(null);
+            current = null;
+            updateZoomButtons();
             counter.setVisibility(View.GONE);
             prev.setEnabled(false);
             next.setEnabled(false);
@@ -220,6 +328,14 @@ public class PhotosActivity extends Activity {
                     public void run() {
                         if (gen != generation || isDestroyed()) return;
                         image.setImageBitmap(b);
+                        current = b;
+                        zoomLevel = 0;
+                        if (b != null) {
+                            focusX = b.getWidth() / 2f;
+                            focusY = b.getHeight() / 2f;
+                        }
+                        applyMatrix();
+                        updateZoomButtons();
                         if (b == null) showMessage("Nepavyko atidaryti");
                         else message.setVisibility(View.GONE);
                     }

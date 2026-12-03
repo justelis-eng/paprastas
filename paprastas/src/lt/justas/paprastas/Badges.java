@@ -44,6 +44,43 @@ final class Badges {
         }
     }
 
+    static final class Missed {
+        String number, name, photo;
+        long date;
+        int count;
+    }
+
+    /** Most recent missed call not yet seen, or null. Background thread. */
+    static Missed latestMissed(Context c) {
+        if (!Ui.has(c, Manifest.permission.READ_CALL_LOG)) return null;
+        long seen = Prefs.seen(c, Prefs.SEEN_CALLS);
+        Cursor cur = null;
+        try {
+            cur = c.getContentResolver().query(CallLog.Calls.CONTENT_URI,
+                    new String[]{CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.CACHED_NAME},
+                    CallLog.Calls.TYPE + "=? AND " + CallLog.Calls.NEW + "=1 AND " + CallLog.Calls.DATE + ">?",
+                    new String[]{String.valueOf(CallLog.Calls.MISSED_TYPE), String.valueOf(seen)},
+                    CallLog.Calls.DATE + " DESC");
+            if (cur == null || !cur.moveToFirst()) return null;
+            Missed m = new Missed();
+            m.count = cur.getCount();
+            m.number = cur.getString(0);
+            m.date = cur.getLong(1);
+            String cached = cur.getString(2);
+            if (Ui.isPhoneNumber(m.number)) {
+                String[] lk = Ui.lookup(c, m.number);
+                m.name = lk[0];
+                m.photo = lk[1];
+            }
+            if (m.name == null || m.name.isEmpty()) m.name = cached;
+            return m;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (cur != null) cur.close();
+        }
+    }
+
     static String missedText(int n) {
         return n <= 0 ? null : Ui.lt(n, "praleistas", "praleisti", "praleistų");
     }

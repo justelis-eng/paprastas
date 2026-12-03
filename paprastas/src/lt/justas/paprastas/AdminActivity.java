@@ -52,6 +52,8 @@ public class AdminActivity extends Activity {
     private LinearLayout orderBox;
     private TextView updateLabel;
     private Button updateSourceButton;
+    private Button alertTopicButton, phoneNameButton;
+    private TextView alertStatusLabel;
     private PeopleEditor homePeople, quickPeople;
     private EditText search;
     private ScrollView scroll;
@@ -106,6 +108,7 @@ public class AdminActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateUpdateViews();
+        updateAlertViews();
         updatePermStatus();
         updateAppButtons();
     }
@@ -271,6 +274,87 @@ public class AdminActivity extends Activity {
             public void set(int v) { Prefs.edgeDp = v; }
         });
 
+        section("Alerts to your phone (ntfy)");
+        body.addView(label("Install the free \"ntfy\" app on your own phone and subscribe to the topic below "
+                + "(server ntfy.sh). Anyone who knows the topic name can read the alerts, so keep it secret.", 14, false));
+        if (Prefs.ntfyTopic == null || Prefs.ntfyTopic.trim().isEmpty()) {
+            Prefs.ntfyTopic = Alerts.randomTopic();
+            Prefs.save(this);
+        }
+        alertTopicButton = button("", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                chooseTopic();
+            }
+        });
+        check("Send alerts", Prefs.alertsOn, new Setter() {
+            public void set(boolean v) {
+                Prefs.alertsOn = v;
+                Prefs.save(AdminActivity.this);
+                if (v) {
+                    AlertJob.ensureScheduled(AdminActivity.this);
+                } else {
+                    final String t = Prefs.ntfyTopic;
+                    new Thread(new Runnable() {
+                        public void run() { Alerts.cancelSilent(t); }
+                    }).start();
+                }
+            }
+        });
+        phoneNameButton = button("", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                choosePhoneName();
+            }
+        });
+        slider("Battery alert at", 0, 50, 5, Prefs.alertBatteryPct, new Fmt() {
+            public String f(int v) { return v == 0 ? "off" : v + " % or less (not charging)"; }
+        }, new IntSetter() {
+            public void set(int v) { Prefs.alertBatteryPct = v; }
+        });
+        slider("Alert if not used for", 0, 72, 6, Prefs.alertIdleHours, new Fmt() {
+            public String f(int v) { return v == 0 ? "off" : v + " hours"; }
+        }, new IntSetter() {
+            public void set(int v) { Prefs.alertIdleHours = v; }
+        });
+        slider("Alert if the phone is silent (off / dead battery / no signal) for", 0, 72, 6, Prefs.alertSilentHours, new Fmt() {
+            public String f(int v) { return v == 0 ? "off" : v + " hours"; }
+        }, new IntSetter() {
+            public void set(int v) { Prefs.alertSilentHours = v; }
+        });
+        check("Alert when an update installs or needs confirmation", Prefs.alertUpdates, new Setter() {
+            public void set(boolean v) { Prefs.alertUpdates = v; }
+        });
+        button("Send test alert", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Prefs.save(AdminActivity.this);
+                if (!Alerts.enabled()) {
+                    message("Tick \"Send alerts\" first.");
+                    return;
+                }
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        final boolean ok = Alerts.send(getApplicationContext(), "test",
+                                "Test alert from Paprastas. If you see this, alerts work.", 3, "bell", null, null);
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (isDestroyed()) return;
+                                updateAlertViews();
+                                message(ok ? "Test alert sent. Check the ntfy app on your phone."
+                                        : "Sending failed: " + Alerts.lastStatus(AdminActivity.this));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+        alertStatusLabel = label("", 13, false);
+        body.addView(alertStatusLabel);
+        updateAlertViews();
+
         section("Updates");
         updateLabel = label("", 14, false);
         body.addView(updateLabel);
@@ -280,9 +364,15 @@ public class AdminActivity extends Activity {
                 chooseUpdateSource();
             }
         });
-        check("Install updates automatically (checks twice a day)", Prefs.autoUpdate, new Setter() {
+        check("Install updates automatically", Prefs.autoUpdate, new Setter() {
             public void set(boolean v) { Prefs.autoUpdate = v; }
         });
+        choiceSlider("Check for updates every", new int[]{15, 30, 60, 180, 360, 720, 1440}, Prefs.updateEveryMin,
+                new Fmt() {
+                    public String f(int v) { return v < 60 ? v + " min" : (v / 60) + " h"; }
+                }, new IntSetter() {
+                    public void set(int v) { Prefs.updateEveryMin = v; }
+                });
         button("Allow Paprastas to install updates (one-time)", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -658,6 +748,77 @@ public class AdminActivity extends Activity {
         target.build();
     }
 
+    // ---------------------------------------------------------------- alerts
+
+    private void updateAlertViews() {
+        if (alertTopicButton == null) return;
+        alertTopicButton.setText("Topic: " + Prefs.ntfyTopic + "  (tap to copy / change)");
+        phoneNameButton.setText("Name in alerts: " + (Prefs.phoneName == null || Prefs.phoneName.isEmpty() ? "Paprastas" : Prefs.phoneName));
+        String st = Alerts.lastStatus(this);
+        alertStatusLabel.setText(st.isEmpty() ? "No alerts sent yet." : "Last alert: " + st);
+    }
+
+    private void chooseTopic() {
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(Prefs.ntfyTopic);
+        LinearLayout box = new LinearLayout(this);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(input, new LinearLayout.LayoutParams(-1, -2));
+        new AlertDialog.Builder(this)
+                .setTitle("ntfy topic")
+                .setMessage("Subscribe to exactly this name in the ntfy app on your phone.")
+                .setView(box)
+                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        final String old = Prefs.ntfyTopic;
+                        String t = input.getText().toString().trim();
+                        if (t.isEmpty() || t.equals(old)) return;
+                        Prefs.ntfyTopic = t;
+                        Prefs.save(AdminActivity.this);
+                        new Thread(new Runnable() {
+                            public void run() { Alerts.cancelSilent(old); }
+                        }).start();
+                        updateAlertViews();
+                    }
+                })
+                .setNeutralButton("Copy", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        android.content.ClipboardManager cm =
+                                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("ntfy topic", Prefs.ntfyTopic));
+                        message("Copied: " + Prefs.ntfyTopic);
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void choosePhoneName() {
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(Prefs.phoneName);
+        LinearLayout box = new LinearLayout(this);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(input, new LinearLayout.LayoutParams(-1, -2));
+        new AlertDialog.Builder(this)
+                .setTitle("Name shown in alerts")
+                .setMessage("For example \"Mamos telefonas\".")
+                .setView(box)
+                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        Prefs.phoneName = input.getText().toString().trim();
+                        Prefs.save(AdminActivity.this);
+                        updateAlertViews();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     // ---------------------------------------------------------------- updates
 
     private void updateUpdateViews() {
@@ -949,6 +1110,32 @@ public class AdminActivity extends Activity {
             }
         });
         body.addView(cb);
+    }
+
+    private void choiceSlider(final String text, final int[] values, int value, final Fmt fmt, final IntSetter s) {
+        int idx = 0;
+        for (int i = 0; i < values.length; i++) if (values[i] <= value) idx = i;
+        final TextView t = label(text + ": " + fmt.f(values[idx]), 16, false);
+        body.addView(t);
+        SeekBar sb = new SeekBar(this);
+        sb.setMax(values.length - 1);
+        sb.setProgress(idx);
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int p, boolean fromUser) {
+                t.setText(text + ": " + fmt.f(values[p]));
+                s.set(values[p]);
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {}
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+                Prefs.save(AdminActivity.this);
+            }
+        });
+        body.addView(sb);
     }
 
     private void slider(final String text, final int min, int max, final int step, int value,

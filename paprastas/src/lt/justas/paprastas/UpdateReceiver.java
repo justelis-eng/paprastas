@@ -8,7 +8,8 @@ import android.content.pm.PackageInstaller;
 /** Result of a self-update install session. */
 public class UpdateReceiver extends BroadcastReceiver {
     @Override
-    public void onReceive(Context c, Intent i) {
+    public void onReceive(final Context c, Intent i) {
+        Prefs.load(c);
         int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -999);
         String name = i.getStringExtra("versionName");
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
@@ -25,13 +26,33 @@ public class UpdateReceiver extends BroadcastReceiver {
                 Updater.setStatus(c, "Waiting for confirmation to install " + name + ".");
             } else {
                 // Never show install screens to her: leave it for the helper
-                Updater.setStatus(c, "Version " + name + " needs a confirmation: open the helper screen → Check for updates now.");
+                Updater.setStatus(c, "Version " + name + " needs a confirmation (Android API "
+                        + android.os.Build.VERSION.SDK_INT + "): open the helper screen → Check for updates now.");
+                alert(c, "update needs confirmation", "Version " + name + " is downloaded but Android asks for a "
+                        + "confirmation (API " + android.os.Build.VERSION.SDK_INT + "). Open the helper screen → Check for updates now.");
             }
         } else if (status == PackageInstaller.STATUS_SUCCESS) {
             Updater.setStatus(c, "Updated to " + name + ".");
+            alert(c, "updated to " + name, "Paprastas updated itself to version " + name + ".");
         } else {
             String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             Updater.setStatus(c, "Install of " + name + " failed (" + status + ")" + (msg != null ? ": " + msg : "") + ".");
+            alert(c, "update failed", "Installing " + name + " failed (" + status + ")" + (msg != null ? ": " + msg : "") + ".");
         }
+    }
+
+    private void alert(final Context c, final String title, final String msg) {
+        if (!Prefs.alertUpdates || !Alerts.enabled()) return;
+        final PendingResult pr = goAsync();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Alerts.send(c, title, msg, 3, "package", null, null);
+                } finally {
+                    pr.finish();
+                }
+            }
+        }).start();
     }
 }

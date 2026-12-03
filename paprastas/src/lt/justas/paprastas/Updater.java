@@ -26,7 +26,6 @@ import java.security.MessageDigest;
  * On Android 12+ the app updates itself without anyone tapping anything.
  */
 final class Updater {
-    static final long AUTO_EVERY_MS = 12 * 3600_000L;
 
     static final class Info {
         int versionCode;
@@ -85,7 +84,7 @@ final class Updater {
 
     static boolean dueForAutoCheck(Context c) {
         return configured() && Prefs.autoUpdate
-                && System.currentTimeMillis() - sp(c).getLong("lastCheck", 0) > AUTO_EVERY_MS;
+                && System.currentTimeMillis() - sp(c).getLong("lastCheck", 0) > Math.max(15, Prefs.updateEveryMin) * 60_000L;
     }
 
     static String lastStatus(Context c) {

@@ -63,6 +63,9 @@ public class ConfirmCallActivity extends Activity {
         yes.onTap(new BigButton.Action() {
             @Override
             public void run() {
+                if (getIntent().getBooleanExtra("markMissed", false)) {
+                    Prefs.markSeen(ConfirmCallActivity.this, Prefs.SEEN_CALLS);
+                }
                 if (number != null && !number.isEmpty()) Ui.call(ConfirmCallActivity.this, number);
                 finish();
             }

@@ -33,7 +33,8 @@ import java.util.Locale;
 public class HomeActivity extends Activity {
 
     private TextView clock, dayName, date, battery, weatherNow, weatherDays, chargeBanner;
-    private LinearLayout dateBox;
+    private LinearLayout dateBox, missedRow;
+    private BigButton missedTile;
     private boolean fetchingWeather;
 
     private final Runnable weatherTick = new Runnable() {
@@ -179,6 +180,27 @@ public class HomeActivity extends Activity {
         cbl.bottomMargin = Ui.dp(this, 12);
         column.addView(chargeBanner, cbl);
 
+        // Missed call: big strip, tap = call back, ✕ = dismiss
+        missedRow = new LinearLayout(this);
+        missedRow.setOrientation(LinearLayout.HORIZONTAL);
+        missedTile = new BigButton(this).row(true).sizes(44, 28);
+        BigButton dismiss = new BigButton(this).set(null, "✕", Ui.GREY, Color.WHITE).sizes(0, 36);
+        dismiss.onTap(new BigButton.Action() {
+            @Override
+            public void run() {
+                Prefs.markSeen(HomeActivity.this, Prefs.SEEN_CALLS);
+                refreshBadges();
+            }
+        });
+        missedRow.addView(missedTile, new LinearLayout.LayoutParams(0, -1, 1f));
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(this, 84), -1);
+        dl.leftMargin = Ui.dp(this, 12);
+        missedRow.addView(dismiss, dl);
+        missedRow.setVisibility(View.GONE);
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, Ui.dp(this, 96));
+        ml.bottomMargin = Ui.dp(this, 12);
+        column.addView(missedRow, ml);
+
         grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
         column.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -201,6 +223,12 @@ public class HomeActivity extends Activity {
         cbp.leftMargin = edge;
         cbp.rightMargin = edge;
         chargeBanner.setLayoutParams(cbp);
+        LinearLayout.LayoutParams mrp = (LinearLayout.LayoutParams) missedRow.getLayoutParams();
+        mrp.leftMargin = edge;
+        mrp.rightMargin = edge;
+        missedRow.setLayoutParams(mrp);
+        Alerts.markUsed(this);
+        AlertJob.ensureScheduled(this);
         dateBox.setVisibility(Prefs.showDate ? View.VISIBLE : View.GONE);
         battery.setVisibility(Prefs.showBattery ? View.VISIBLE : View.GONE);
         buildGrid();
@@ -398,16 +426,38 @@ public class HomeActivity extends Activity {
             public void run() {
                 final String missed = Badges.missedText(Badges.missedCalls(HomeActivity.this));
                 final String fresh = Badges.newText(Badges.newMessages(HomeActivity.this));
+                final Badges.Missed last = Badges.latestMissed(HomeActivity.this);
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
                         if (gen != badgeGeneration) return;
                         if (callTile != null) callTile.badge(missed);
                         if (smsTile != null) smsTile.badge(fresh);
+                        showMissed(last);
                     }
                 });
             }
         }).start();
+    }
+
+    private void showMissed(final Badges.Missed m) {
+        if (m == null) {
+            missedRow.setVisibility(View.GONE);
+            return;
+        }
+        final boolean callable = Ui.isPhoneNumber(m.number);
+        String who = m.name != null && !m.name.isEmpty() ? m.name : (callable ? m.number : "Nežinomas numeris");
+        String sub = "Praleistas skambutis · " + Ui.when(m.date) + (m.count > 1 ? " · iš viso " + m.count : "");
+        android.graphics.Bitmap photo = Ui.contactPhoto(this, m.photo);
+        final String name = who;
+        missedTile.set(photo == null ? "📞" : null, who, Ui.RED, Color.WHITE).sub(sub).photo(photo);
+        missedTile.onTap(callable ? new BigButton.Action() {
+            @Override
+            public void run() {
+                Ui.dial(HomeActivity.this, name, m.number, m.photo, true);
+            }
+        } : null);
+        missedRow.setVisibility(View.VISIBLE);
     }
 
     private void registerObservers() {

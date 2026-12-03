@@ -188,14 +188,21 @@ final class Ui {
 
     /** Call someone: TAIP/NE screen first if that setting is on, else call straight away. */
     static void dial(Activity a, String name, String number, String photo) {
+        dial(a, name, number, photo, false);
+    }
+
+    /** markMissedSeen: calling back from the missed-call banner clears it once the call is placed. */
+    static void dial(Activity a, String name, String number, String photo, boolean markMissedSeen) {
         if (number == null || number.trim().isEmpty()) return;
         if (Prefs.confirmCalls) {
             Intent i = new Intent(a, ConfirmCallActivity.class);
             i.putExtra("name", name == null || name.isEmpty() ? number : name);
             i.putExtra("number", number);
             i.putExtra("photo", photo == null ? "" : photo);
+            i.putExtra("markMissed", markMissedSeen);
             a.startActivity(i);
         } else {
+            if (markMissedSeen) Prefs.markSeen(a, Prefs.SEEN_CALLS);
             call(a, number);
         }
     }
