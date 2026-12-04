@@ -28,7 +28,9 @@ final class Prefs {
     static double wxLat, wxLon;
     static boolean showCall, showSms, showCamera, showPhotos, showTorch, showPeople, showDate, showBattery;
     static final String[] TILE_KEYS = {"call", "sms", "camera", "photos", "torch", "people"};
-    static String tileOrder;  // comma-separated TILE_KEYS
+    static String tileOrder;  // comma-separated TILE_KEYS and "app:<package>/<activity>"
+    static String homeApps;   // comma-separated "<package>/<activity>" of app tiles on Home
+    static final int MAX_APPS = 8;
     static final String BUILTIN = "builtin";
     static String callApp;    // BUILTIN, "package/class", or "" = auto (True Phone, else dialer)
     static String smsApp;     // BUILTIN, "package/class", or "" = auto (default SMS app)
@@ -74,6 +76,7 @@ final class Prefs {
         showTorch = p.getBoolean("showTorch", true);
         showPeople = p.getBoolean("showPeople", true);
         tileOrder = p.getString("tileOrder", "call,sms,camera,photos,torch,people");
+        homeApps = p.getString("homeApps", "");
         showDate = p.getBoolean("showDate", true);
         showBattery = p.getBoolean("showBattery", true);
         callApp = p.getString("callTarget", BUILTIN);
@@ -114,6 +117,7 @@ final class Prefs {
                 .putBoolean("showTorch", showTorch)
                 .putBoolean("showPeople", showPeople)
                 .putString("tileOrder", tileOrder == null ? "" : tileOrder)
+                .putString("homeApps", homeApps == null ? "" : homeApps)
                 .putBoolean("showDate", showDate)
                 .putBoolean("showBattery", showBattery)
                 .putString("callTarget", callApp == null ? "" : callApp)
@@ -137,14 +141,45 @@ final class Prefs {
     /** Home tile order; unknown keys dropped, missing ones appended (so new tiles appear). */
     static List<String> tileOrderList() {
         List<String> out = new ArrayList<String>();
+        List<String> apps = homeAppList();
         if (tileOrder != null) {
             for (String k : tileOrder.split(",")) {
                 k = k.trim();
-                if (java.util.Arrays.asList(TILE_KEYS).contains(k) && !out.contains(k)) out.add(k);
+                boolean known = java.util.Arrays.asList(TILE_KEYS).contains(k)
+                        || (k.startsWith("app:") && apps.contains(k.substring(4)));
+                if (known && !out.contains(k)) out.add(k);
             }
         }
         for (String k : TILE_KEYS) if (!out.contains(k)) out.add(k);
+        for (String a : apps) if (!out.contains("app:" + a)) out.add("app:" + a);
         return out;
+    }
+
+    static List<String> homeAppList() {
+        List<String> out = new ArrayList<String>();
+        if (homeApps == null) return out;
+        for (String a : homeApps.split(",")) {
+            a = a.trim();
+            if (a.indexOf('/') > 0 && !out.contains(a)) out.add(a);
+        }
+        return out;
+    }
+
+    /** "package/activity" of an app tile; added at the end of the tile order. */
+    static void addHomeApp(String comp) {
+        List<String> apps = homeAppList();
+        if (apps.contains(comp)) return;
+        apps.add(comp);
+        homeApps = android.text.TextUtils.join(",", apps);
+    }
+
+    static void removeHomeApp(String comp) {
+        List<String> apps = homeAppList();
+        apps.remove(comp);
+        homeApps = android.text.TextUtils.join(",", apps);
+        List<String> order = tileOrderList();
+        order.remove("app:" + comp);
+        setTileOrder(order);
     }
 
     static void setTileOrder(List<String> order) {
@@ -163,7 +198,7 @@ final class Prefs {
         if ("photos".equals(key)) return showPhotos;
         if ("torch".equals(key)) return showTorch;
         if ("people".equals(key)) return showPeople;
-        return false;
+        return key != null && key.startsWith("app:");
     }
 
     static void setShown(String key, boolean v) {

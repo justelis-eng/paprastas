@@ -141,6 +141,45 @@ final class Ui {
         return root;
     }
 
+    /** Launch intent for an app tile ("package/activity"). */
+    static Intent appIntent(String comp) {
+        int s = comp.indexOf('/');
+        Intent i = new Intent(Intent.ACTION_MAIN);
+        i.addCategory(Intent.CATEGORY_LAUNCHER);
+        i.setClassName(comp.substring(0, s), comp.substring(s + 1));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        return i;
+    }
+
+    /** App name for an app tile, or null if the app is no longer installed. */
+    static String appLabel(Context c, String comp) {
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            return String.valueOf(pm.getActivityInfo(componentOf(comp), 0).loadLabel(pm));
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** The app's own launcher icon as a square bitmap (null if not installed). */
+    static Bitmap appIcon(Context c, String comp, int px) {
+        try {
+            android.graphics.drawable.Drawable d = c.getPackageManager().getActivityIcon(componentOf(comp));
+            Bitmap b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(b);
+            d.setBounds(0, 0, px, px);
+            d.draw(cv);
+            return b;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static android.content.ComponentName componentOf(String comp) {
+        int s = comp.indexOf('/');
+        return new android.content.ComponentName(comp.substring(0, s), comp.substring(s + 1));
+    }
+
     /** Rounded pill background (chips, overlays). */
     static android.graphics.drawable.GradientDrawable pill(Context c, int color) {
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();

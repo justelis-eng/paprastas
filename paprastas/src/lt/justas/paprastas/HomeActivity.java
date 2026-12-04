@@ -383,6 +383,19 @@ public class HomeActivity extends Activity {
                     b.setTag("person");
                     tiles.add(b);
                 }
+            } else if (key.startsWith("app:")) {
+                final String comp = key.substring(4);
+                String name = Ui.appLabel(this, comp);
+                if (name == null) continue; // app was uninstalled
+                BigButton b = tile(null, name, Ui.GREY, Color.WHITE, new BigButton.Action() {
+                    @Override
+                    public void run() {
+                        Ui.start(HomeActivity.this, Ui.appIntent(comp));
+                    }
+                });
+                b.appIcon(Ui.appIcon(this, comp, Ui.dp(this, 96)));
+                b.setTag("app"); // own label size, so a long app name doesn't shrink the others
+                tiles.add(b);
             }
         }
 
@@ -417,7 +430,7 @@ public class HomeActivity extends Activity {
     }
 
     private static boolean isPersonTile(BigButton b) {
-        return "person".equals(b.getTag());
+        return "person".equals(b.getTag()) || "app".equals(b.getTag());
     }
 
     private BigButton tile(String icon, String label, int color, int textColor, BigButton.Action a) {

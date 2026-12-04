@@ -243,10 +243,16 @@ public class AdminActivity extends Activity {
             }
         });
         updateAppButtons();
-        add(label("Tiles: tick to show, arrows change the order.", 14, false));
+        add(label("Tick to show, arrows change the order, ✕ removes an app tile.", 14, false));
         orderBox = new LinearLayout(this);
         orderBox.setOrientation(LinearLayout.VERTICAL);
         add(orderBox);
+        button(Icons.ADD + "  Add an app tile (up to " + Prefs.MAX_APPS + ")", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pickHomeApp();
+            }
+        });
         buildOrder();
         check("Show date", Prefs.showDate, new Setter() {
             public void set(boolean v) { Prefs.showDate = v; }
@@ -615,6 +621,10 @@ public class AdminActivity extends Activity {
         if ("photos".equals(key)) return "Nuotraukos (Photos)";
         if ("torch".equals(key)) return "Žibintuvėlis (Flashlight)";
         if ("people".equals(key)) return "People tiles (" + homePeople.list.size() + ")";
+        if (key.startsWith("app:")) {
+            String name = Ui.appLabel(this, key.substring(4));
+            return name != null ? name : key.substring(4) + " (not installed)";
+        }
         return key;
     }
 
@@ -627,19 +637,33 @@ public class AdminActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            CheckBox cb = new CheckBox(this);
-            cb.setText(tileName(key));
-            cb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-            cb.setTextColor(TEXT);
-            cb.setChecked(Prefs.isShown(key));
-            cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-                @Override
-                public void onCheckedChanged(CompoundButton b, boolean v) {
-                    Prefs.setShown(key, v);
-                    Prefs.save(AdminActivity.this);
-                }
-            });
-            row.addView(cb, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (key.startsWith("app:")) {
+                // App tile: its icon and name; ✕ removes it from Home
+                android.widget.ImageView iv = new android.widget.ImageView(this);
+                iv.setImageBitmap(Ui.appIcon(this, key.substring(4), dp(32)));
+                LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(28), dp(28));
+                ip.leftMargin = dp(2);
+                ip.rightMargin = dp(8);
+                row.addView(iv, ip);
+                TextView name = label(tileName(key), 16, false);
+                name.setSingleLine(true);
+                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+            } else {
+                CheckBox cb = new CheckBox(this);
+                cb.setText(tileName(key));
+                cb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+                cb.setTextColor(TEXT);
+                cb.setChecked(Prefs.isShown(key));
+                cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton b, boolean v) {
+                        Prefs.setShown(key, v);
+                        Prefs.save(AdminActivity.this);
+                    }
+                });
+                row.addView(cb, new LinearLayout.LayoutParams(0, -2, 1f));
+            }
             Button up = small(Icons.KEYBOARD_ARROW_UP);
             up.setEnabled(idx > 0);
             up.setOnClickListener(new View.OnClickListener() {
@@ -664,8 +688,53 @@ public class AdminActivity extends Activity {
             });
             row.addView(up);
             row.addView(down);
+            if (key.startsWith("app:")) {
+                Button del = small(Icons.CLOSE);
+                del.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        Prefs.removeHomeApp(key.substring(4));
+                        Prefs.save(AdminActivity.this);
+                        buildOrder();
+                    }
+                });
+                row.addView(del);
+            } else {
+                // keeps the arrows lined up with the app rows
+                row.addView(new View(this), new LinearLayout.LayoutParams(dp(48), 1));
+            }
             orderBox.addView(row);
         }
+    }
+
+    /** List of installed apps; the chosen one becomes a tile at the end of Home. */
+    private void pickHomeApp() {
+        final List<String> current = Prefs.homeAppList();
+        if (current.size() >= Prefs.MAX_APPS) {
+            message("Home already has " + Prefs.MAX_APPS + " app tiles. Remove one first.");
+            return;
+        }
+        PackageManager pm = getPackageManager();
+        final List<String> comps = new ArrayList<String>();
+        List<CharSequence> names = new ArrayList<CharSequence>();
+        for (ResolveInfo ri : launchableApps()) {
+            String comp = ri.activityInfo.packageName + "/" + ri.activityInfo.name;
+            if (current.contains(comp)) continue;
+            comps.add(comp);
+            names.add(ri.loadLabel(pm));
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Add an app to her home screen")
+                .setItems(names.toArray(new CharSequence[0]), new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        Prefs.addHomeApp(comps.get(which));
+                        Prefs.save(AdminActivity.this);
+                        buildOrder();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     // ---------------------------------------------------------------- search

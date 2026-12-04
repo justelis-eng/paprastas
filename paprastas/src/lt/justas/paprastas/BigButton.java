@@ -53,6 +53,9 @@ class BigButton extends View {
     private String icon, label, sub, badge, initials;
     private boolean row, inline, filled;
     private int color = Ui.GREY;
+    private Bitmap appIcon;
+    private final Rect iconDst = new Rect();
+    private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private int textColor = Color.WHITE;
     private Bitmap photo;
     private BitmapShader photoShader;
@@ -83,6 +86,13 @@ class BigButton extends View {
         iconPaint.setTextAlign(Paint.Align.CENTER);
         stroke.setStyle(Paint.Style.STROKE);
         setHapticFeedbackEnabled(true);
+    }
+
+    /** Another app's launcher icon, drawn as is (already shaped by the system). */
+    BigButton appIcon(Bitmap b) {
+        appIcon = b;
+        invalidate();
+        return this;
     }
 
     BigButton set(String icon, String label, int color, int textColor) {
@@ -242,6 +252,7 @@ class BigButton extends View {
                 gradientFor = color;
                 gradientH = (int) h;
             }
+            fill.setColor(Color.WHITE); // opaque: the paint's alpha also scales the gradient
             fill.setShader(gradient);
             c.drawRoundRect(rect, radius, radius, fill);
             fill.setShader(null);
@@ -261,7 +272,7 @@ class BigButton extends View {
         float pad = 12 * d;
         float scale = Prefs.textScale / 100f;
         boolean hasLabel = label != null && !label.isEmpty();
-        boolean hasTop = photo != null || initials != null || (icon != null && !icon.isEmpty());
+        boolean hasTop = photo != null || appIcon != null || initials != null || (icon != null && !icon.isEmpty());
 
         float labelSize = 0;
         labelPaint.setTextAlign(Paint.Align.CENTER);
@@ -280,6 +291,10 @@ class BigButton extends View {
             float r = Math.min(areaH, w - 2 * pad) / 2f;
             if (photo != null) {
                 drawPhoto(c, cx, cy, r * 0.96f, d);
+            } else if (appIcon != null) {
+                float half = Math.min(r * 0.86f, iconDp * d * Prefs.textScale / 100f * 0.95f);
+                iconDst.set(Math.round(cx - half), Math.round(cy - half), Math.round(cx + half), Math.round(cy + half));
+                c.drawBitmap(appIcon, null, iconDst, bitmapPaint);
             } else if (initials != null) {
                 drawInitials(c, cx, cy, r * 0.9f, color == Ui.GREY ? Ui.avatarColor(label) : 0x33FFFFFF);
             } else if (Icons.isSymbol(icon)) {
