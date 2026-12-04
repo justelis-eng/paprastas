@@ -34,14 +34,70 @@ import java.util.Map;
 final class Ui {
     static final String[] TRUE_PHONE = {"com.hb.dialer.free", "com.hb.dialer.pro"};
 
-    static final int GREEN = 0xFF2E7D32;
-    static final int BLUE = 0xFF1565C0;
-    static final int PURPLE = 0xFF6A1B9A;
-    static final int GREY = 0xFF455A64;
-    static final int YELLOW = 0xFFFFD54F;
-    static final int TEAL = 0xFF00695C;
-    static final int RED = 0xFFC62828;
-    static final int ORANGE = 0xFFE65100;
+    // Tile colours (vivid, white text on all of them except YELLOW)
+    static final int GREEN = 0xFF1FA855;
+    static final int BLUE = 0xFF2F6FED;
+    static final int INDIGO = 0xFF5B5BD6;
+    static final int PINK = 0xFFDB4C7E;
+    static final int PURPLE = 0xFF8E4EC6;
+    static final int TEAL = 0xFF12998C;
+    static final int RED = 0xFFE5484D;
+    static final int ORANGE = 0xFFEC7A1C;
+    static final int YELLOW = 0xFFFFC53D;
+    /** Neutral tile / secondary button colour; follows the theme (set by Theme.apply). */
+    static int GREY = 0xFF2E3647;
+
+    private static final int[] AVATAR = {0xFF2F6FED, 0xFF12998C, 0xFF8E4EC6, 0xFFDB4C7E, 0xFFEC7A1C, 0xFF1FA855, 0xFF5B5BD6};
+    private static android.graphics.Typeface medium;
+
+    static android.graphics.Typeface medium() {
+        if (medium == null) medium = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);
+        return medium;
+    }
+
+    /** "Jonas Petraitis" -> "JP", "Mano" -> "M". */
+    static String initials(String name) {
+        if (name == null) return "?";
+        StringBuilder sb = new StringBuilder();
+        for (String part : name.trim().split("\\s+")) {
+            if (part.isEmpty()) continue;
+            int cp = part.codePointAt(0);
+            if (Character.isLetterOrDigit(cp)) sb.appendCodePoint(Character.toUpperCase(cp));
+            if (sb.length() >= 2) break;
+        }
+        return sb.length() == 0 ? "?" : sb.toString();
+    }
+
+    static int avatarColor(String name) {
+        int h = name == null ? 0 : name.hashCode();
+        return AVATAR[Math.abs(h % AVATAR.length)];
+    }
+
+    /** Round avatar picture: photo if given, otherwise initials on a coloured circle. */
+    static Bitmap avatar(Context c, Bitmap photo, String name, int size) {
+        if (photo != null) return circle(photo, size);
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(avatarColor(name));
+        cv.drawCircle(size / 2f, size / 2f, size / 2f, p);
+        p.setColor(Color.WHITE);
+        p.setTextAlign(Paint.Align.CENTER);
+        String t = initials(name);
+        boolean letters = !"?".equals(t) && Character.isLetter(t.codePointAt(0));
+        if (letters) {
+            p.setTypeface(medium());
+            p.setTextSize(size * 0.38f);
+        } else {
+            t = Icons.PERSON;
+            p.setTypeface(Icons.typeface(c));
+            p.setTextSize(size * 0.6f);
+        }
+        android.graphics.Rect b = new android.graphics.Rect();
+        p.getTextBounds(t, 0, t.length(), b);
+        cv.drawText(t, size / 2f, size / 2f - b.exactCenterY(), p);
+        return out;
+    }
 
     private static final String[] DAYS = {"Sekmadienis", "Pirmadienis", "Antradienis",
             "Trečiadienis", "Ketvirtadienis", "Penktadienis", "Šeštadienis"};
@@ -62,7 +118,7 @@ final class Ui {
         t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sizeDp);
         t.setTextColor(color);
         t.setGravity(android.view.Gravity.CENTER);
-        if (bold) t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        if (bold) t.setTypeface(medium());
         return t;
     }
 
@@ -72,7 +128,9 @@ final class Ui {
      */
     static FrameLayout root(Context c) {
         FrameLayout root = new FrameLayout(c);
-        root.setBackgroundColor(Color.BLACK);
+        root.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Theme.bgTop, Theme.bgBottom}));
         View catcher = new View(c) {
             @Override
             public boolean onTouchEvent(MotionEvent e) {
@@ -81,6 +139,22 @@ final class Ui {
         };
         root.addView(catcher, new FrameLayout.LayoutParams(-1, -1));
         return root;
+    }
+
+    /** Rounded pill background (chips, overlays). */
+    static android.graphics.drawable.GradientDrawable pill(Context c, int color) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(c, 999));
+        return g;
+    }
+
+    /** Rounded card background in the theme's surface colour. */
+    static android.graphics.drawable.GradientDrawable card(Context c, int color, float radiusDp) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(c, radiusDp));
+        return g;
     }
 
     /** Hide status and navigation bars; a swipe from the edge only shows them briefly. */

@@ -27,7 +27,7 @@ public class LetterActivity extends Activity {
         int gap = Ui.dp(this, 10);
         col.setPadding(edge, Ui.dp(this, 24), edge, edge);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
-        col.addView(Ui.text(this, "Pasirinkite raidę", 28, Color.WHITE, true), new LinearLayout.LayoutParams(-1, -2));
+        col.addView(Ui.text(this, "Pasirinkite raidę", 28, Theme.text, true), new LinearLayout.LayoutParams(-1, -2));
 
         int rows = Math.max(1, (letters.length + COLS - 1) / COLS);
         for (int r = 0; r < rows; r++) {
@@ -42,7 +42,7 @@ public class LetterActivity extends Activity {
                 if (c > 0) lp.leftMargin = gap;
                 if (i < letters.length) {
                     final String l = letters[i];
-                    BigButton b = new BigButton(this).set(null, l, Ui.BLUE, Color.WHITE).sizes(0, 40);
+                    BigButton b = new BigButton(this).set(null, l, Ui.GREY, Color.WHITE).sizes(0, 40).inline(true);
                     b.onTap(new BigButton.Action() {
                         @Override
                         public void run() {
@@ -57,14 +57,14 @@ public class LetterActivity extends Activity {
             }
         }
 
-        BigButton back = new BigButton(this).set(null, "◀  Grįžti", Ui.GREY, Color.WHITE);
+        BigButton back = new BigButton(this).set(Icons.ARROW_BACK, "Grįžti", Ui.GREY, Color.WHITE).inline(true);
         back.onTap(new BigButton.Action() {
             @Override
             public void run() {
                 finish();
             }
         });
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 80));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 76));
         bp.topMargin = Ui.dp(this, 14);
         col.addView(back, bp);
         setContentView(root);

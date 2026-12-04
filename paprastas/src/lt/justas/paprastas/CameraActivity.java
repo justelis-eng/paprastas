@@ -101,7 +101,7 @@ public class CameraActivity extends Activity implements TextureView.SurfaceTextu
         preview.setSurfaceTextureListener(this);
         previewBox.addView(preview, new FrameLayout.LayoutParams(-1, -1));
         message = Ui.text(this, "", 30, Color.WHITE, true);
-        message.setBackgroundColor(0xAA000000);
+        message.setBackground(Ui.card(this, 0xCC000000, 22));
         int mp = Ui.dp(this, 16);
         message.setPadding(mp, mp, mp, mp);
         message.setVisibility(View.GONE);
@@ -115,7 +115,7 @@ public class CameraActivity extends Activity implements TextureView.SurfaceTextu
         controls.setPadding(edge, Ui.dp(this, 12), edge, edge);
         col.addView(controls, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        BigButton shutter = new BigButton(this).set("📷", "Fotografuoti", Color.WHITE, Color.BLACK);
+        BigButton shutter = new BigButton(this).set(Icons.PHOTO_CAMERA, "Fotografuoti", Ui.BLUE, Color.WHITE);
         shutter.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -124,7 +124,7 @@ public class CameraActivity extends Activity implements TextureView.SurfaceTextu
         });
         controls.addView(shutter, new LinearLayout.LayoutParams(-1, 0, 2f));
 
-        BigButton back = new BigButton(this).set(null, "◀  Grįžti", Ui.GREY, Color.WHITE);
+        BigButton back = new BigButton(this).set(Icons.ARROW_BACK, "Grįžti", Ui.GREY, Color.WHITE).inline(true);
         back.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -396,7 +396,7 @@ public class CameraActivity extends Activity implements TextureView.SurfaceTextu
                 @Override
                 public void run() {
                     busy = false;
-                    showMessage(ok ? "Išsaugota ✓" : "Nepavyko išsaugoti", 1500);
+                    showMessage(ok ? Icons.CHECK + " Išsaugota" : "Nepavyko išsaugoti", 1500);
                 }
             });
         }
@@ -459,7 +459,7 @@ public class CameraActivity extends Activity implements TextureView.SurfaceTextu
     }
 
     private void showMessage(String text, int ms) {
-        message.setText(text);
+        message.setText(Icons.styled(this, text));
         message.setVisibility(View.VISIBLE);
         ui.removeCallbacks(hideMessage);
         if (ms > 0) ui.postDelayed(hideMessage, ms);

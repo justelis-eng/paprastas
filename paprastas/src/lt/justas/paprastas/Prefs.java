@@ -32,6 +32,8 @@ final class Prefs {
     static final String BUILTIN = "builtin";
     static String callApp;    // BUILTIN, "package/class", or "" = auto (True Phone, else dialer)
     static String smsApp;     // BUILTIN, "package/class", or "" = auto (default SMS app)
+    static String theme;         // "dark" or "light"
+    static boolean wallpaper;    // home screen photo (files/wallpaper.jpg)
     static String updateSource; // GitHub "user/repo" (or https URL to paprastas.json); "" = no updates
     static boolean autoUpdate;
     static int updateEveryMin;  // auto update check interval
@@ -76,6 +78,9 @@ final class Prefs {
         showBattery = p.getBoolean("showBattery", true);
         callApp = p.getString("callTarget", BUILTIN);
         smsApp = p.getString("smsTarget", BUILTIN);
+        theme = p.getString("theme", "dark");
+        wallpaper = p.getBoolean("wallpaper", false);
+        Theme.apply(theme);
         updateSource = p.getString("updateSource", "");
         autoUpdate = p.getBoolean("autoUpdate", true);
         updateEveryMin = p.getInt("updateEveryMin", 180);
@@ -113,6 +118,8 @@ final class Prefs {
                 .putBoolean("showBattery", showBattery)
                 .putString("callTarget", callApp == null ? "" : callApp)
                 .putString("smsTarget", smsApp == null ? "" : smsApp)
+                .putString("theme", theme == null ? "dark" : theme)
+                .putBoolean("wallpaper", wallpaper)
                 .putString("updateSource", updateSource == null ? "" : updateSource)
                 .putBoolean("autoUpdate", autoUpdate)
                 .putInt("updateEveryMin", updateEveryMin)

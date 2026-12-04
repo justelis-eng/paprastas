@@ -56,27 +56,28 @@ public class MessagesActivity extends Activity {
         col.setPadding(edge, Ui.dp(this, 24), edge, edge);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-        sender = Ui.text(this, "", 30, Color.WHITE, true);
+        sender = Ui.text(this, "", 30, Theme.text, true);
         sender.setSingleLine(true);
         sender.setEllipsize(TextUtils.TruncateAt.END);
         col.addView(sender, new LinearLayout.LayoutParams(-1, -2));
-        meta = Ui.text(this, "", 19, 0xFFBBBBBB, false);
+        meta = Ui.text(this, "", 19, Theme.text2, false);
         col.addView(meta, new LinearLayout.LayoutParams(-1, -2));
 
         bodyBox = new FrameLayout(this);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF1E1E1E);
-        bg.setCornerRadius(Ui.dp(this, 18));
+        bg.setColor(Theme.surface);
+        bg.setCornerRadius(Ui.dp(this, 22));
+        if (!Theme.dark) bg.setStroke(Ui.dp(this, 1), Theme.border);
         bodyBox.setBackground(bg);
         int bp = Ui.dp(this, 16);
         bodyBox.setPadding(bp, bp, bp, bp);
         body = new TextView(this);
-        body.setTextColor(Color.WHITE);
+        body.setTextColor(Theme.text);
         body.setGravity(Gravity.TOP | Gravity.START);
         body.setIncludeFontPadding(false);
         body.setLineSpacing(0, 1.1f);
         bodyBox.addView(body, new FrameLayout.LayoutParams(-1, -1));
-        message = Ui.text(this, "", 28, Color.WHITE, true);
+        message = Ui.text(this, "", 28, Theme.text, true);
         message.setVisibility(View.GONE);
         bodyBox.addView(message, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, 0, 1f);
@@ -85,7 +86,7 @@ public class MessagesActivity extends Activity {
 
         LinearLayout nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
-        newer = new BigButton(this).set("◀", "Naujesnė", Ui.ORANGE, Color.WHITE).sizes(44, 24);
+        newer = new BigButton(this).set(Icons.CHEVRON_LEFT, "Naujesnė", Ui.GREY, Color.WHITE).sizes(44, 24);
         newer.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -95,7 +96,7 @@ public class MessagesActivity extends Activity {
                 }
             }
         });
-        older = new BigButton(this).set("▶", "Senesnė", Ui.ORANGE, Color.WHITE).sizes(44, 24);
+        older = new BigButton(this).set(Icons.CHEVRON_RIGHT, "Senesnė", Ui.GREY, Color.WHITE).sizes(44, 24);
         older.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -115,7 +116,7 @@ public class MessagesActivity extends Activity {
 
         LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.HORIZONTAL);
-        callBack = new BigButton(this).set("📞", "Skambinti", Ui.GREEN, Color.WHITE).sizes(36, 24);
+        callBack = new BigButton(this).set(Icons.CALL, "Skambinti", Ui.GREEN, Color.WHITE).sizes(36, 24).inline(true);
         callBack.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -125,7 +126,7 @@ public class MessagesActivity extends Activity {
                 Ui.dial(MessagesActivity.this, lk[0], m.address, lk[1]);
             }
         });
-        BigButton back = new BigButton(this).set(null, "◀  Grįžti", Ui.GREY, Color.WHITE).sizes(0, 26);
+        BigButton back = new BigButton(this).set(Icons.ARROW_BACK, "Grįžti", Ui.GREY, Color.WHITE).sizes(30, 24).inline(true);
         back.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -219,11 +220,11 @@ public class MessagesActivity extends Activity {
         sender.setText(lk[0] != null ? lk[0] : (m.address == null ? "" : m.address));
         String info = Ui.when(m.date) + "   ·   " + (index + 1) + " iš " + msgs.size();
         if (m.isNew) {
-            meta.setText("🔔 NAUJA   ·   " + info);
-            meta.setTextColor(0xFFFFD54F);
+            meta.setText(Icons.styled(this, Icons.NOTIFICATIONS + " NAUJA   ·   " + info));
+            meta.setTextColor(Theme.dark ? Ui.YELLOW : Ui.ORANGE);
         } else {
             meta.setText(info);
-            meta.setTextColor(0xFFBBBBBB);
+            meta.setTextColor(Theme.text2);
         }
         body.setText(m.body);
         fitBody();

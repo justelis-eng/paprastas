@@ -24,6 +24,8 @@ abstract class ListScreen extends Activity {
         String photo;
         String label;
         String sub;
+        /** Letters for a coloured circle when there is no photo (contacts). */
+        String initials;
         int color = Ui.TEAL;
         BigButton.Action action;
 
@@ -71,7 +73,7 @@ abstract class ListScreen extends Activity {
         col.setPadding(edge, Ui.dp(this, 24), edge, edge);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-        title = Ui.text(this, screenTitle(), 30, Color.WHITE, true);
+        title = Ui.text(this, screenTitle(), 30, Theme.text, true);
         title.setGravity(Gravity.CENTER);
         col.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
@@ -86,14 +88,14 @@ abstract class ListScreen extends Activity {
             rows[i].setVisibility(View.INVISIBLE);
         }
         listBox.addView(rowsBox, new FrameLayout.LayoutParams(-1, -1));
-        message = Ui.text(this, "", 28, Color.WHITE, true);
+        message = Ui.text(this, "", 28, Theme.text, true);
         message.setVisibility(View.GONE);
         listBox.addView(message, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
         col.addView(listBox, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         LinearLayout controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.HORIZONTAL);
-        up = new BigButton(this).set("▲", "Ankstesni", Ui.GREY, Color.WHITE).sizes(40, 22);
+        up = new BigButton(this).set(Icons.KEYBOARD_ARROW_UP, "Ankstesni", Ui.GREY, Color.WHITE).sizes(40, 22);
         up.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -103,7 +105,7 @@ abstract class ListScreen extends Activity {
                 }
             }
         });
-        down = new BigButton(this).set("▼", "Kiti", Ui.GREY, Color.WHITE).sizes(40, 22);
+        down = new BigButton(this).set(Icons.KEYBOARD_ARROW_DOWN, "Kiti", Ui.GREY, Color.WHITE).sizes(40, 22);
         down.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -133,14 +135,14 @@ abstract class ListScreen extends Activity {
         cp.topMargin = Ui.dp(this, 14);
         col.addView(controls, cp);
 
-        BigButton back = new BigButton(this).set(null, "◀  Grįžti", Ui.GREY, Color.WHITE);
+        BigButton back = new BigButton(this).set(Icons.ARROW_BACK, "Grįžti", Ui.GREY, Color.WHITE).inline(true);
         back.onTap(new BigButton.Action() {
             @Override
             public void run() {
                 finish();
             }
         });
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 80));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 76));
         bp.topMargin = gap;
         col.addView(back, bp);
 
@@ -185,15 +187,23 @@ abstract class ListScreen extends Activity {
 
     void render() {
         int n = pages();
-        title.setText(n > 1 ? screenTitle() + "   " + (page + 1) + "/" + n : screenTitle());
+        if (n > 1) {
+            android.text.SpannableString t = new android.text.SpannableString(screenTitle() + "   " + (page + 1) + "/" + n);
+            t.setSpan(new android.text.style.ForegroundColorSpan(Theme.text2), screenTitle().length(), t.length(), 0);
+            t.setSpan(new android.text.style.RelativeSizeSpan(0.75f), screenTitle().length(), t.length(), 0);
+            title.setText(t);
+        } else {
+            title.setText(screenTitle());
+        }
         for (int i = 0; i < ROWS; i++) {
             int idx = page * ROWS + i;
             BigButton b = rows[i];
             if (idx < items.size()) {
                 Item it = items.get(idx);
                 android.graphics.Bitmap photo = Ui.contactPhoto(this, it.photo);
-                b.set(photo == null ? it.icon : null, it.label, it.color, Color.WHITE)
-                        .sub(it.sub).photo(photo).onTap(it.action);
+                boolean letters = photo == null && it.initials != null;
+                b.set(photo == null && !letters ? it.icon : null, it.label, it.color, Color.WHITE)
+                        .initials(letters ? it.initials : null).sub(it.sub).photo(photo).onTap(it.action);
                 b.setVisibility(View.VISIBLE);
             } else {
                 b.setVisibility(View.INVISIBLE);

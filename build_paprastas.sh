@@ -13,7 +13,7 @@ if [ "${NOSMS:-0}" = "1" ]; then
     OUT=../Paprastas_be_SMS.apk
 fi
 
-aapt package -f -m -J build/gen -M "$MANIFEST" -S res -I "$SDK" -F build/app.unaligned.apk
+aapt package -f -m -J build/gen -M "$MANIFEST" -S res -A assets -I "$SDK" -F build/app.unaligned.apk
 
 javac -encoding UTF-8 -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath "$SDK" -d build/obj \
     $(find src build/gen -name '*.java')

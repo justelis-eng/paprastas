@@ -32,9 +32,16 @@ import java.util.Locale;
 
 public class HomeActivity extends Activity {
 
-    private TextView clock, dayName, date, battery, weatherNow, weatherDays, chargeBanner;
+    private TextView clock, dayName, date, battery, weatherNow, weatherDays;
     private LinearLayout dateBox, missedRow;
-    private BigButton missedTile;
+    private BigButton missedTile, chargeBanner;
+    /** Theme + wallpaper this screen was built with; Home rebuilds itself when they change. */
+    private String look;
+    private boolean onWallpaper;
+    private int headText, headText2, chipBg;
+
+    private static final String[] BATTERY_BARS = {Icons.BATTERY_0_BAR, Icons.BATTERY_1_BAR, Icons.BATTERY_2_BAR,
+            Icons.BATTERY_3_BAR, Icons.BATTERY_4_BAR, Icons.BATTERY_5_BAR, Icons.BATTERY_6_BAR};
     private boolean fetchingWeather;
 
     private final Runnable weatherTick = new Runnable() {
@@ -112,29 +119,51 @@ public class HomeActivity extends Activity {
         torchId = Ui.findFlash(cameraManager);
 
         FrameLayout root = Ui.root(this);
+        look = lookKey();
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        Bitmap wall = Wallpaper.load(this, dm.widthPixels, dm.heightPixels);
+        onWallpaper = wall != null;
+        if (onWallpaper) {
+            android.widget.ImageView wv = new android.widget.ImageView(this);
+            wv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            wv.setImageBitmap(wall);
+            root.addView(wv, 0, new FrameLayout.LayoutParams(-1, -1));
+            View scrim = new View(this);
+            scrim.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xA6000000, 0x40000000, 0x59000000}));
+            root.addView(scrim, 1, new FrameLayout.LayoutParams(-1, -1));
+        }
+        headText = onWallpaper ? Color.WHITE : Theme.text;
+        headText2 = onWallpaper ? 0xE6FFFFFF : Theme.text2;
+        chipBg = onWallpaper ? 0x4D000000 : Theme.chip;
+
         column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         root.addView(column, new FrameLayout.LayoutParams(-1, -1));
 
-        // Header (compact): [clock | weekday / date], [battery  weather], [forecast].
+        // Header (compact): [clock | weekday / date], [battery chip  weather chip], [forecast].
         // Tapping it 7 times opens the helper screen.
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
         int hp = Ui.dp(this, 14);
-        header.setPadding(hp, 0, hp, Ui.dp(this, 10));
+        header.setPadding(hp, 0, hp, Ui.dp(this, 12));
 
         LinearLayout row1 = new LinearLayout(this);
         row1.setOrientation(LinearLayout.HORIZONTAL);
         row1.setGravity(Gravity.CENTER);
-        clock = Ui.text(this, "", 64, Color.WHITE, true);
+        clock = Ui.text(this, "", 68, headText, true);
         clock.setIncludeFontPadding(false);
+        clock.setLetterSpacing(-0.02f);
         row1.addView(clock, new LinearLayout.LayoutParams(-2, -2));
         dateBox = new LinearLayout(this);
         dateBox.setOrientation(LinearLayout.VERTICAL);
-        dayName = new FitText(this, 24, 14, 0xFFDDDDDD, false);
-        date = new FitText(this, 24, 14, 0xFFDDDDDD, false);
+        dayName = new FitText(this, 24, 14, headText, true);
+        date = new FitText(this, 22, 13, headText2, false);
         dateBox.addView(dayName, new LinearLayout.LayoutParams(-2, -2));
-        dateBox.addView(date, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams dtl = new LinearLayout.LayoutParams(-2, -2);
+        dtl.topMargin = Ui.dp(this, 2);
+        dateBox.addView(date, dtl);
         LinearLayout.LayoutParams dbl = new LinearLayout.LayoutParams(-2, -2);
         dbl.leftMargin = Ui.dp(this, 16);
         row1.addView(dateBox, dbl);
@@ -143,21 +172,27 @@ public class HomeActivity extends Activity {
         LinearLayout row2 = new LinearLayout(this);
         row2.setOrientation(LinearLayout.HORIZONTAL);
         row2.setGravity(Gravity.CENTER);
-        battery = new FitText(this, 24, 14, Color.WHITE, true);
-        weatherNow = new FitText(this, 24, 14, Color.WHITE, false);
+        battery = chip(new FitText(this, 22, 13, headText, true));
+        weatherNow = chip(new FitText(this, 22, 13, headText, false));
         row2.addView(battery, new LinearLayout.LayoutParams(-2, -2));
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-2, -2);
-        wl.leftMargin = Ui.dp(this, 18);
+        wl.leftMargin = Ui.dp(this, 10);
         row2.addView(weatherNow, wl);
         LinearLayout.LayoutParams r2 = new LinearLayout.LayoutParams(-1, -2);
-        r2.topMargin = Ui.dp(this, 6);
+        r2.topMargin = Ui.dp(this, 10);
         header.addView(row2, r2);
 
-        weatherDays = new FitText(this, 18, 11, 0xFFBBBBBB, false);
+        weatherDays = new FitText(this, 18, 11, headText2, false);
         weatherDays.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams r3 = new LinearLayout.LayoutParams(-1, -2);
-        r3.topMargin = Ui.dp(this, 4);
+        r3.topMargin = Ui.dp(this, 8);
         header.addView(weatherDays, r3);
+        if (onWallpaper) {
+            float sh = Ui.dp(this, 6);
+            for (TextView t : new TextView[]{clock, dayName, date, weatherDays}) {
+                t.setShadowLayer(sh, 0, Ui.dp(this, 1), 0x99000000);
+            }
+        }
         header.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent e) {
@@ -167,24 +202,19 @@ public class HomeActivity extends Activity {
         });
         column.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
-        // Low battery: big red banner above the tiles
-        chargeBanner = Ui.text(this, "🔌 Įkraukite telefoną!", 30, Color.WHITE, true);
-        android.graphics.drawable.GradientDrawable cb = new android.graphics.drawable.GradientDrawable();
-        cb.setColor(0xFFC62828);
-        cb.setCornerRadius(Ui.dp(this, 18));
-        chargeBanner.setBackground(cb);
-        int bp = Ui.dp(this, 14);
-        chargeBanner.setPadding(bp, bp, bp, bp);
+        // Low battery: red banner above the tiles (not a button, taps do nothing)
+        chargeBanner = new BigButton(this).set(Icons.BATTERY_ALERT, "Įkraukite telefoną!", Ui.RED, Color.WHITE)
+                .row(true).filled(true).sizes(36, 28);
         chargeBanner.setVisibility(View.GONE);
-        LinearLayout.LayoutParams cbl = new LinearLayout.LayoutParams(-1, -2);
+        LinearLayout.LayoutParams cbl = new LinearLayout.LayoutParams(-1, Ui.dp(this, 80));
         cbl.bottomMargin = Ui.dp(this, 12);
         column.addView(chargeBanner, cbl);
 
-        // Missed call: big strip, tap = call back, ✕ = dismiss
+        // Missed call: red strip, tap = call back, ✕ = dismiss
         missedRow = new LinearLayout(this);
         missedRow.setOrientation(LinearLayout.HORIZONTAL);
-        missedTile = new BigButton(this).row(true).sizes(44, 28);
-        BigButton dismiss = new BigButton(this).set(null, "✕", Ui.GREY, Color.WHITE).sizes(0, 36);
+        missedTile = new BigButton(this).row(true).filled(true).sizes(40, 28);
+        BigButton dismiss = new BigButton(this).set(Icons.CLOSE, null, Ui.GREY, Color.WHITE).sizes(40, 0).inline(true);
         dismiss.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -214,6 +244,11 @@ public class HomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Prefs.load(this);
+        if (!lookKey().equals(look)) {
+            // Theme or wallpaper changed in the helper screen
+            recreate();
+            return;
+        }
         Ui.immersive(this);
         int edge = Ui.dp(this, Prefs.edgeDp);
         // Dead zone only around the tiles; the header can use the full width.
@@ -296,7 +331,7 @@ public class HomeActivity extends Activity {
         for (String key : Prefs.tileOrderList()) {
             if (!Prefs.isShown(key)) continue;
             if ("call".equals(key)) {
-                callTile = tile("📞", "Skambinti", Ui.GREEN, Color.WHITE, new BigButton.Action() {
+                callTile = tile(Icons.CALL, "Skambinti", Ui.GREEN, Color.WHITE, new BigButton.Action() {
                     @Override
                     public void run() {
                         Ui.start(HomeActivity.this, Ui.callTileIntent(HomeActivity.this));
@@ -304,7 +339,7 @@ public class HomeActivity extends Activity {
                 });
                 tiles.add(callTile);
             } else if ("sms".equals(key)) {
-                smsTile = tile("💬", "Žinutės", Ui.ORANGE, Color.WHITE, new BigButton.Action() {
+                smsTile = tile(Icons.CHAT, "Žinutės", Ui.ORANGE, Color.WHITE, new BigButton.Action() {
                     @Override
                     public void run() {
                         Ui.start(HomeActivity.this, Ui.smsTileIntent(HomeActivity.this));
@@ -312,7 +347,7 @@ public class HomeActivity extends Activity {
                 });
                 tiles.add(smsTile);
             } else if ("camera".equals(key)) {
-                tiles.add(tile("📷", "Fotografuoti", Ui.BLUE, Color.WHITE, new BigButton.Action() {
+                tiles.add(tile(Icons.PHOTO_CAMERA, "Fotografuoti", Ui.BLUE, Color.WHITE, new BigButton.Action() {
                     @Override
                     public void run() {
                         if (torchOn) setTorch(false);
@@ -320,14 +355,14 @@ public class HomeActivity extends Activity {
                     }
                 }));
             } else if ("photos".equals(key)) {
-                tiles.add(tile("🖼️", "Nuotraukos", Ui.PURPLE, Color.WHITE, new BigButton.Action() {
+                tiles.add(tile(Icons.PHOTO_LIBRARY, "Nuotraukos", Ui.PURPLE, Color.WHITE, new BigButton.Action() {
                     @Override
                     public void run() {
                         startActivity(new Intent(HomeActivity.this, PhotosActivity.class));
                     }
                 }));
             } else if ("torch".equals(key) && torchId != null) {
-                torchTile = tile("🔦", "", Ui.GREY, Color.WHITE, new BigButton.Action() {
+                torchTile = tile(Icons.FLASHLIGHT_OFF, "", Ui.GREY, Color.WHITE, new BigButton.Action() {
                     @Override
                     public void run() {
                         setTorch(!torchOn);
@@ -338,13 +373,13 @@ public class HomeActivity extends Activity {
             } else if ("people".equals(key)) {
                 for (final Prefs.Person p : Prefs.people(this)) {
                     Bitmap photo = Ui.contactPhoto(this, p.photo);
-                    BigButton b = tile(photo == null ? "👤" : null, p.name, Ui.TEAL, Color.WHITE, new BigButton.Action() {
+                    BigButton b = tile(null, p.name, Ui.GREY, Color.WHITE, new BigButton.Action() {
                         @Override
                         public void run() {
                             Ui.dial(HomeActivity.this, p.name, p.number, p.photo);
                         }
                     });
-                    b.photo(photo);
+                    b.photo(photo).initials(photo == null ? Ui.initials(p.name) : null);
                     b.setTag("person");
                     tiles.add(b);
                 }
@@ -359,7 +394,7 @@ public class HomeActivity extends Activity {
         grid.post(new Runnable() {
             @Override
             public void run() {
-                if (torchTile != null) torchTile.set("🔦", "Žibintuvėlis", Ui.GREY, Color.WHITE);
+                if (torchTile != null) torchTile.set(Icons.FLASHLIGHT_OFF, "Žibintuvėlis", Ui.GREY, Color.WHITE);
                 BigButton.sameLabelSize(mainTiles);
                 updateTorchTile();
             }
@@ -398,8 +433,8 @@ public class HomeActivity extends Activity {
         weatherNow.setVisibility(r != null ? View.VISIBLE : View.GONE);
         weatherDays.setVisibility(r != null ? View.VISIBLE : View.GONE);
         if (r != null) {
-            weatherNow.setText(r.now);
-            weatherDays.setText(r.days);
+            weatherNow.setText(Icons.styled(this, r.now));
+            weatherDays.setText(Icons.styled(this, r.days));
         }
         if (!on || !allowFetch || fetchingWeather || !Weather.needsFetch(this, 20 * 60000L)) return;
         fetchingWeather = true;
@@ -451,7 +486,7 @@ public class HomeActivity extends Activity {
         String sub = "Praleistas skambutis · " + Ui.when(m.date) + (m.count > 1 ? " · iš viso " + m.count : "");
         android.graphics.Bitmap photo = Ui.contactPhoto(this, m.photo);
         final String name = who;
-        missedTile.set(photo == null ? "📞" : null, who, Ui.RED, Color.WHITE).sub(sub).photo(photo);
+        missedTile.set(photo == null ? Icons.CALL_MISSED : null, who, Ui.RED, Color.WHITE).sub(sub).photo(photo);
         missedTile.onTap(callable ? new BigButton.Action() {
             @Override
             public void run() {
@@ -509,8 +544,8 @@ public class HomeActivity extends Activity {
 
     private void updateTorchTile() {
         if (torchTile == null) return;
-        if (torchOn) torchTile.set("🔦", "Įjungtas", Ui.YELLOW, Color.BLACK);
-        else torchTile.set("🔦", "Žibintuvėlis", Ui.GREY, Color.WHITE);
+        if (torchOn) torchTile.set(Icons.FLASHLIGHT_ON, "Įjungtas", Ui.YELLOW, 0xFF1A1400);
+        else torchTile.set(Icons.FLASHLIGHT_OFF, "Žibintuvėlis", Ui.GREY, Color.WHITE);
     }
 
     // ---------------------------------------------------------------- header
@@ -531,10 +566,25 @@ public class HomeActivity extends Activity {
         int status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
         boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING
                 || status == BatteryManager.BATTERY_STATUS_FULL;
-        battery.setText("🔋 " + pct + " %" + (charging ? " ⚡" : ""));
-        battery.setTextColor(pct <= 20 && !charging ? 0xFFFF5252 : Color.WHITE);
+        boolean warn = pct <= 20 && !charging;
+        String icon = charging ? Icons.BATTERY_CHARGING_FULL : warn ? Icons.BATTERY_ALERT
+                : pct >= 95 ? Icons.BATTERY_FULL : BATTERY_BARS[Math.min(6, Math.max(0, pct * 7 / 100))];
+        battery.setText(Icons.styled(this, icon + " " + pct + " %"));
+        battery.setTextColor(warn ? (Theme.dark || onWallpaper ? 0xFFFF6B6B : Ui.RED) : headText);
         boolean low = Prefs.lowBatteryPct > 0 && pct <= Prefs.lowBatteryPct && !charging;
         chargeBanner.setVisibility(low ? View.VISIBLE : View.GONE);
+    }
+
+    private String lookKey() {
+        return Prefs.theme + "|" + Wallpaper.stamp(this);
+    }
+
+    /** Rounded translucent pill around a header text. */
+    private TextView chip(TextView t) {
+        t.setBackground(Ui.pill(this, chipBg));
+        int px = Ui.dp(this, 14), py = Ui.dp(this, 7);
+        t.setPadding(px, py, px + Ui.dp(this, 2), py);
+        return t;
     }
 
     private void countAdminTap() {

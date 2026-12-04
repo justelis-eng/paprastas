@@ -30,7 +30,7 @@ public class KeypadActivity extends Activity {
         col.setPadding(edge, Ui.dp(this, 24), edge, edge);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-        display = Ui.text(this, "", 40, Color.WHITE, true);
+        display = Ui.text(this, "", 40, Theme.text, true);
         display.setSingleLine(true);
         display.setEllipsize(TextUtils.TruncateAt.START);
         col.addView(display, new LinearLayout.LayoutParams(-1, Ui.dp(this, 72)));
@@ -45,7 +45,9 @@ public class KeypadActivity extends Activity {
             grid.addView(row, rp);
             for (int i = 0; i < keyRow.length; i++) {
                 final String k = keyRow[i];
-                BigButton b = new BigButton(this).set(null, k, 0xFF37474F, Color.WHITE).sizes(0, 46);
+                boolean del = "⌫".equals(k);
+                BigButton b = new BigButton(this).set(del ? Icons.BACKSPACE : null, del ? null : k, Ui.GREY, Color.WHITE)
+                        .sizes(40, 46).inline(true);
                 b.onTap(new BigButton.Action() {
                     @Override
                     public void run() {
@@ -59,7 +61,7 @@ public class KeypadActivity extends Activity {
         }
         col.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        callButton = new BigButton(this).set("📞", "Skambinti", Ui.GREEN, Color.WHITE).sizes(40, 30).row(true);
+        callButton = new BigButton(this).set(Icons.CALL, "Skambinti", Ui.GREEN, Color.WHITE).sizes(40, 30).inline(true);
         callButton.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -70,7 +72,7 @@ public class KeypadActivity extends Activity {
         cp.topMargin = Ui.dp(this, 14);
         col.addView(callButton, cp);
 
-        BigButton back = new BigButton(this).set(null, "◀  Grįžti", Ui.GREY, Color.WHITE);
+        BigButton back = new BigButton(this).set(Icons.ARROW_BACK, "Grįžti", Ui.GREY, Color.WHITE).inline(true);
         back.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -99,10 +101,10 @@ public class KeypadActivity extends Activity {
     private void update() {
         if (digits.length() == 0) {
             display.setText("Įveskite numerį");
-            display.setTextColor(0xFF888888);
+            display.setTextColor(Theme.text2);
         } else {
             display.setText(digits);
-            display.setTextColor(Color.WHITE);
+            display.setTextColor(Theme.text);
         }
         callButton.setEnabled(digits.length() >= 3);
     }

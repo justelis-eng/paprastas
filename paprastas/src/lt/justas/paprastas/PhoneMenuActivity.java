@@ -34,12 +34,12 @@ public class PhoneMenuActivity extends Activity {
         col.setPadding(edge, Ui.dp(this, 22), edge, edge);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-        col.addView(Ui.text(this, "Skambinti", 30, Color.WHITE, true), new LinearLayout.LayoutParams(-1, -2));
+        col.addView(Ui.text(this, "Skambinti", 30, Theme.text, true), new LinearLayout.LayoutParams(-1, -2));
 
-        BigButton contacts = new BigButton(this).set("👥", "Kontaktai", Ui.TEAL, Color.WHITE).onTap(open(ContactsActivity.class));
-        recents = new BigButton(this).set("🕘", "Skambučiai", Ui.BLUE, Color.WHITE).onTap(open(RecentsActivity.class));
-        BigButton keypad = new BigButton(this).set("🔢", quick.isEmpty() ? "Rinkti numerį" : "Numeris",
-                Ui.GREEN, Color.WHITE).onTap(open(KeypadActivity.class));
+        BigButton contacts = new BigButton(this).set(Icons.CONTACTS, "Kontaktai", Ui.TEAL, Color.WHITE).onTap(open(ContactsActivity.class));
+        recents = new BigButton(this).set(Icons.HISTORY, "Skambučiai", Ui.BLUE, Color.WHITE).onTap(open(RecentsActivity.class));
+        BigButton keypad = new BigButton(this).set(Icons.DIALPAD, quick.isEmpty() ? "Rinkti numerį" : "Numeris",
+                Ui.INDIGO, Color.WHITE).onTap(open(KeypadActivity.class));
 
         if (quick.isEmpty()) {
             add(col, gap, contacts);
@@ -81,7 +81,7 @@ public class PhoneMenuActivity extends Activity {
             col.addView(menu, mp);
         }
 
-        BigButton back = new BigButton(this).set(null, "◀  Grįžti", Ui.GREY, Color.WHITE).onTap(new BigButton.Action() {
+        BigButton back = new BigButton(this).set(Icons.ARROW_BACK, "Grįžti", Ui.GREY, Color.WHITE).inline(true).onTap(new BigButton.Action() {
             @Override
             public void run() {
                 finish();
@@ -96,8 +96,8 @@ public class PhoneMenuActivity extends Activity {
 
     private BigButton person(final Prefs.Person p) {
         Bitmap photo = Ui.contactPhoto(this, p.photo);
-        BigButton b = new BigButton(this).set(photo == null ? "👤" : null, p.name, Ui.TEAL, Color.WHITE)
-                .sizes(48, 26);
+        BigButton b = new BigButton(this).set(null, p.name, Ui.GREY, Color.WHITE)
+                .sizes(48, 26).initials(photo == null ? Ui.initials(p.name) : null);
         b.photo(photo);
         b.onTap(new BigButton.Action() {
             @Override

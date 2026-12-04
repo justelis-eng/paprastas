@@ -41,7 +41,7 @@ public class ContactsActivity extends ListScreen {
 
     @Override
     String middleIcon() {
-        return "🔤";
+        return Icons.SORT_BY_ALPHA;
     }
 
     @Override
@@ -153,13 +153,14 @@ public class ContactsActivity extends ListScreen {
         for (final Contact ct : list) {
             String sub = ct.numbers.size() == 1 ? ct.numbers.get(0)
                     : Ui.lt(ct.numbers.size(), "numeris", "numeriai", "numerių");
-            Item it = new Item("👤", ct.name, sub, Ui.TEAL, new BigButton.Action() {
+            Item it = new Item(Icons.PERSON, ct.name, sub, Ui.avatarColor(ct.name), new BigButton.Action() {
                 @Override
                 public void run() {
                     pick(ct);
                 }
             });
             it.photo = ct.photo;
+            if (!"#".equals(firstLetter(ct.name))) it.initials = Ui.initials(ct.name);
             out.add(it);
             String l = firstLetter(ct.name);
             firstLetters.add(l);

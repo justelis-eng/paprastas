@@ -27,8 +27,8 @@ final class Weather {
     }
 
     static final class Report {
-        String now;    // "🌧️ 3 °C · Lietus"
-        String days;   // "Šiandien −1…5 °C   Rytoj 🌨️ 0…4 °C"
+        String now;    // "<rain icon> 3 °C · Lietus"
+        String days;   // "Šiandien −1…5°   Rytoj <snow icon> 0…4°"
     }
 
     private Weather() {}
@@ -96,10 +96,10 @@ final class Weather {
                 }
             }
             StringBuilder sb = new StringBuilder();
-            sb.append("Šiandien ").append(deg(min.getDouble(i))).append("…").append(deg(max.getDouble(i))).append(" °C");
+            sb.append("Šiandien ").append(deg(min.getDouble(i))).append("…").append(deg(max.getDouble(i))).append("°");
             if (i + 1 < time.length()) {
-                sb.append("    Rytoj ").append(icon(codes.getInt(i + 1), true)).append(' ')
-                        .append(deg(min.getDouble(i + 1))).append("…").append(deg(max.getDouble(i + 1))).append(" °C");
+                sb.append("     Rytoj ").append(icon(codes.getInt(i + 1), true)).append(' ')
+                        .append(deg(min.getDouble(i + 1))).append("…").append(deg(max.getDouble(i + 1))).append("°");
             }
             r.days = sb.toString();
             return r;
@@ -158,20 +158,20 @@ final class Weather {
         return v < 0 ? "−" + (-v) : String.valueOf(v);
     }
 
-    /** WMO weather code → emoji. */
+    /** WMO weather code → Material Symbols icon (see Icons). */
     static String icon(int code, boolean day) {
-        if (code == 0) return day ? "☀️" : "🌙";
-        if (code == 1) return day ? "🌤️" : "🌙";
-        if (code == 2) return day ? "⛅" : "☁️";
-        if (code == 3) return "☁️";
-        if (code == 45 || code == 48) return "🌫️";
-        if (code >= 51 && code <= 57) return "🌦️";
-        if (code >= 61 && code <= 67) return "🌧️";
-        if (code >= 71 && code <= 77) return "🌨️";
-        if (code >= 80 && code <= 82) return "🌦️";
-        if (code == 85 || code == 86) return "🌨️";
-        if (code >= 95) return "⛈️";
-        return "🌡️";
+        if (code == 0) return day ? Icons.SUNNY : Icons.CLEAR_NIGHT;
+        if (code == 1 || code == 2) return day ? Icons.PARTLY_CLOUDY_DAY : Icons.PARTLY_CLOUDY_NIGHT;
+        if (code == 3) return Icons.CLOUD;
+        if (code == 45 || code == 48) return Icons.FOGGY;
+        if (code >= 51 && code <= 57) return Icons.RAINY_LIGHT;
+        if (code == 65 || code == 82) return Icons.RAINY_HEAVY;
+        if (code >= 61 && code <= 67) return Icons.RAINY;
+        if (code >= 71 && code <= 77) return Icons.WEATHER_SNOWY;
+        if (code >= 80 && code <= 82) return Icons.RAINY;
+        if (code == 85 || code == 86) return Icons.WEATHER_SNOWY;
+        if (code >= 95) return Icons.THUNDERSTORM;
+        return Icons.CLOUD;
     }
 
     /** WMO weather code → Lithuanian. */

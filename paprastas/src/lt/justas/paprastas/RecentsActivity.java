@@ -64,21 +64,21 @@ public class RecentsActivity extends ListScreen {
                 String icon, what;
                 int color;
                 if (type == CallLog.Calls.MISSED_TYPE) {
-                    icon = "❌";
+                    icon = Icons.CALL_MISSED;
                     what = "Praleistas";
                     color = Ui.RED;
                 } else if (type == CallLog.Calls.INCOMING_TYPE) {
-                    icon = "↙️";
+                    icon = Icons.CALL_RECEIVED;
                     what = "Skambino jums";
                     color = Ui.TEAL;
                 } else if (type == CallLog.Calls.OUTGOING_TYPE) {
-                    icon = "↗️";
+                    icon = Icons.CALL_MADE;
                     what = "Skambinote jūs";
                     color = Ui.BLUE;
                 } else if (type == REJECTED_TYPE) {
-                    icon = "⛔";
+                    icon = Icons.BLOCK;
                     what = "Atmestas";
-                    color = Ui.GREY;
+                    color = 0xFF6B7385;
                 } else {
                     continue; // voicemail, blocked, etc.
                 }

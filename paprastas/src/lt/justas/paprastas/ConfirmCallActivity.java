@@ -39,19 +39,17 @@ public class ConfirmCallActivity extends Activity {
         col.setPadding(edge, Ui.dp(this, 36), edge, edge);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-        col.addView(Ui.text(this, "Skambinti?", 34, 0xFFDDDDDD, false));
+        col.addView(Ui.text(this, "Skambinti?", 30, Theme.text2, false));
 
         Bitmap photo = Ui.contactPhoto(this, photoUri);
-        if (photo != null) {
-            int size = Ui.dp(this, 130);
-            ImageView iv = new ImageView(this);
-            iv.setImageBitmap(Ui.circle(photo, size));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-            lp.topMargin = Ui.dp(this, 12);
-            col.addView(iv, lp);
-        }
+        int size = Ui.dp(this, 120);
+        ImageView iv = new ImageView(this);
+        iv.setImageBitmap(Ui.avatar(this, photo, name == null ? number : name, size));
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(size, size);
+        ip.topMargin = Ui.dp(this, 14);
+        col.addView(iv, ip);
 
-        TextView nameView = Ui.text(this, name == null ? "" : name, 44, Color.WHITE, true);
+        TextView nameView = Ui.text(this, name == null ? "" : name, 40, Theme.text, true);
         nameView.setMaxLines(2);
         nameView.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2);
@@ -59,7 +57,7 @@ public class ConfirmCallActivity extends Activity {
         np.bottomMargin = Ui.dp(this, 20);
         col.addView(nameView, np);
 
-        BigButton yes = new BigButton(this).set("📞", "TAIP", Ui.GREEN, Color.WHITE).sizes(64, 56);
+        BigButton yes = new BigButton(this).set(Icons.CALL, "TAIP", Ui.GREEN, Color.WHITE).sizes(64, 56);
         yes.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -72,7 +70,7 @@ public class ConfirmCallActivity extends Activity {
         });
         col.addView(yes, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        BigButton no = new BigButton(this).set("❌", "NE", Ui.RED, Color.WHITE).sizes(56, 56);
+        BigButton no = new BigButton(this).set(Icons.CLOSE, "NE", Ui.RED, Color.WHITE).sizes(56, 56);
         no.onTap(new BigButton.Action() {
             @Override
             public void run() {

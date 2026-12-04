@@ -42,8 +42,21 @@ public class AdminActivity extends Activity {
     private static final int REQ_EXPORT = 20;
     private static final int REQ_IMPORT = 21;
     private static final int REQ_PERMS = 11;
+    private static final int REQ_WALLPAPER = 22;
+
+    private static final int PAGE_BG = 0xFFF1F3F7;
+    private static final int TEXT = 0xFF1B1F27;
+    private static final int TEXT2 = 0xFF5F6B7A;
+    private static final int ACCENT = 0xFF2F6FED;
+    /** Cards the helper opened, kept while the app runs. */
+    private static final java.util.Set<String> openCards = new java.util.HashSet<String>();
 
     private LinearLayout body;
+    /** Where the helpers below add views: the content of the current card. */
+    private LinearLayout target;
+    private final List<Card> cards = new ArrayList<Card>();
+    private TextView footer, wallpaperLabel;
+    private android.widget.ImageView wallpaperPreview;
     private LinearLayout appsBox;
     private TextView permStatus;
     private Button callAppButton;
@@ -73,13 +86,37 @@ public class AdminActivity extends Activity {
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setFitsSystemWindows(true);
-        outer.setBackgroundColor(Color.WHITE);
+        outer.setBackgroundColor(PAGE_BG);
+        getWindow().setStatusBarColor(PAGE_BG);
+        getWindow().setNavigationBarColor(PAGE_BG);
 
-        // Search box stays on top while the settings scroll underneath
+        // Title and search box stay on top while the settings scroll underneath
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(android.view.Gravity.BOTTOM);
+        top.setPadding(dp(20), dp(14), dp(20), 0);
+        TextView title = new TextView(this);
+        title.setText("Paprastas");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
+        title.setTextColor(TEXT);
+        title.setTypeface(Ui.medium());
+        top.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView ver = new TextView(this);
+        ver.setText("helper · v" + Updater.currentVersionName(this));
+        ver.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        ver.setTextColor(TEXT2);
+        ver.setPadding(0, 0, 0, dp(4));
+        top.addView(ver);
+        outer.addView(top, new LinearLayout.LayoutParams(-1, -2));
+
         search = new EditText(this);
-        search.setHint("🔍  Search settings");
+        search.setHint(Icons.styled(this, Icons.SEARCH + "  Search settings and apps"));
         search.setSingleLine(true);
         search.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        search.setTextColor(TEXT);
+        search.setHintTextColor(0xFF8A94A3);
+        search.setBackground(Ui.pill(this, 0xFFE3E7EE));
+        search.setPadding(dp(18), dp(12), dp(18), dp(12));
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -90,14 +127,13 @@ public class AdminActivity extends Activity {
             }
         });
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
-        sp.setMargins(dp(12), dp(8), dp(12), 0);
+        sp.setMargins(dp(14), dp(12), dp(14), dp(6));
         outer.addView(search, sp);
 
         scroll = new ScrollView(this);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(16);
-        body.setPadding(p, dp(4), p, dp(48));
+        body.setPadding(dp(12), dp(6), dp(12), dp(48));
         scroll.addView(body);
         outer.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(outer);
@@ -128,14 +164,13 @@ public class AdminActivity extends Activity {
 
     private void build() {
         body.removeAllViews();
-        TextView title = label("Paprastas – helper settings", 24, true);
-        body.addView(title);
-        body.addView(label("Opened by tapping the clock 7 times. Changes are saved immediately.", 14, false));
+        cards.clear();
+        target = body;
 
         // ---------------- phone access
-        section("Phone");
+        section(Icons.APPS, Ui.BLUE, "Apps & phone settings", "All apps, Android settings, permissions, remote help");
         permStatus = label("", 14, false);
-        body.addView(permStatus);
+        add(permStatus);
         button("Permissions → open App info", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -165,7 +200,7 @@ public class AdminActivity extends Activity {
         });
         appsBox = new LinearLayout(this);
         appsBox.setOrientation(LinearLayout.VERTICAL);
-        body.addView(appsBox);
+        add(appsBox);
         button("Android settings", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -189,8 +224,12 @@ public class AdminActivity extends Activity {
             }
         });
 
+        // ---------------- look
+        section(Icons.PALETTE, Ui.PINK, "Look", "Dark or light, wallpaper, text size");
+        buildLook();
+
         // ---------------- tiles
-        section("Home screen");
+        section(Icons.HOME, Ui.GREEN, "Home screen", "Tiles and their order, date, battery, weather, flashlight");
         callAppButton = button("", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -204,10 +243,10 @@ public class AdminActivity extends Activity {
             }
         });
         updateAppButtons();
-        body.addView(label("Tiles: tick to show, ▲ ▼ to change the order.", 14, false));
+        add(label("Tiles: tick to show, arrows change the order.", 14, false));
         orderBox = new LinearLayout(this);
         orderBox.setOrientation(LinearLayout.VERTICAL);
-        body.addView(orderBox);
+        add(orderBox);
         buildOrder();
         check("Show date", Prefs.showDate, new Setter() {
             public void set(boolean v) { Prefs.showDate = v; }
@@ -235,28 +274,23 @@ public class AdminActivity extends Activity {
         }, new IntSetter() {
             public void set(int v) { Prefs.torchMinutes = v; }
         });
-        slider("Tile text size", 60, 150, 5, Prefs.textScale, new Fmt() {
-            public String f(int v) { return v + " %"; }
-        }, new IntSetter() {
-            public void set(int v) { Prefs.textScale = v; }
-        });
 
         // ---------------- people
-        section("People on the home screen (up to " + Prefs.MAX_PEOPLE + ")");
+        section(Icons.PERSON, Ui.TEAL, "People on the home screen", "Up to " + Prefs.MAX_PEOPLE + " big tiles, TAIP / NE before calling");
         check("Ask TAIP / NE before calling", Prefs.confirmCalls, new Setter() {
             public void set(boolean v) { Prefs.confirmCalls = v; }
         });
-        body.addView(homePeople.box);
+        add(homePeople.box);
         homePeople.build();
 
-        section("Skambinti: quick call (up to " + Prefs.MAX_QUICK + ")");
-        body.addView(label("Big tiles at the top of the Skambinti screen, above Kontaktai / Skambučiai / Numeris.", 14, false));
-        body.addView(quickPeople.box);
+        section(Icons.CALL, Ui.INDIGO, "Skambinti: quick call", "Up to " + Prefs.MAX_QUICK + " tiles on the call screen");
+        add(label("Big tiles at the top of the Skambinti screen, above Kontaktai / Skambučiai / Numeris.", 14, false));
+        add(quickPeople.box);
         quickPeople.build();
 
         // ---------------- touch
-        section("Touch filtering");
-        body.addView(label("A touch counts as a tap when the finger lifts, even if it slid. "
+        section(Icons.TOUCH_APP, Ui.ORANGE, "Touch filtering", "Long touches, double taps, edge dead zone");
+        add(label("A touch counts as a tap when the finger lifts, even if it slid. "
                 + "Touches that start in the dead zone, or are held too long, do nothing.", 14, false));
         slider("Ignore touches held longer than", 500, 10000, 250, Prefs.maxTapMs, new Fmt() {
             public String f(int v) { return String.format(Locale.US, "%.2f s", v / 1000f); }
@@ -274,8 +308,8 @@ public class AdminActivity extends Activity {
             public void set(int v) { Prefs.edgeDp = v; }
         });
 
-        section("Alerts to your phone (ntfy)");
-        body.addView(label("Install the free \"ntfy\" app on your own phone and subscribe to the topic below "
+        section(Icons.NOTIFICATIONS, Ui.RED, "Alerts to your phone (ntfy)", "Low battery, not used, phone silent, updates");
+        add(label("Install the free \"ntfy\" app on your own phone and subscribe to the topic below "
                 + "(server ntfy.sh). Anyone who knows the topic name can read the alerts, so keep it secret.", 14, false));
         if (Prefs.ntfyTopic == null || Prefs.ntfyTopic.trim().isEmpty()) {
             Prefs.ntfyTopic = Alerts.randomTopic();
@@ -352,12 +386,12 @@ public class AdminActivity extends Activity {
             }
         });
         alertStatusLabel = label("", 13, false);
-        body.addView(alertStatusLabel);
+        add(alertStatusLabel);
         updateAlertViews();
 
-        section("Updates");
+        section(Icons.SYSTEM_UPDATE, Ui.PURPLE, "Updates", "Version " + Updater.currentVersionName(this) + ", installs itself from GitHub");
         updateLabel = label("", 14, false);
-        body.addView(updateLabel);
+        add(updateLabel);
         updateSourceButton = button("", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -412,8 +446,8 @@ public class AdminActivity extends Activity {
         });
         updateUpdateViews();
 
-        section("Backup / restore");
-        body.addView(label("Saves all settings, people and quick-call lists to one file (Downloads, Google Drive, "
+        section(Icons.BACKUP, 0xFF6B7385, "Backup / restore", "Save or load all settings as one file");
+        add(label("Saves all settings, people and quick-call lists to one file (Downloads, Google Drive, "
                 + "or send it to yourself). Load it on another phone or after reinstalling.", 14, false));
         button("Save settings to a file…", new View.OnClickListener() {
             @Override
@@ -439,7 +473,7 @@ public class AdminActivity extends Activity {
             }
         });
 
-        section("Reset");
+        section(Icons.RESTART_ALT, 0xFF6B7385, "Reset", "Back to default settings");
         button("Reset settings to defaults (keeps people)", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -457,19 +491,130 @@ public class AdminActivity extends Activity {
                         .show();
             }
         });
+        target = body;
+        footer = label("Opened by tapping the clock 7 times. Changes are saved immediately.", 13, false);
+        footer.setGravity(android.view.Gravity.CENTER);
+        footer.setPadding(dp(16), dp(14), dp(16), 0);
+        body.addView(footer);
         updatePermStatus();
         applyFilter();
+    }
+
+    // ---------------------------------------------------------------- look
+
+    private void buildLook() {
+        add(label("Theme of her screens", 15, false));
+        android.widget.RadioGroup rg = new android.widget.RadioGroup(this);
+        rg.setOrientation(LinearLayout.HORIZONTAL);
+        final android.widget.RadioButton dark = new android.widget.RadioButton(this);
+        dark.setText(Icons.styled(this, Icons.DARK_MODE + " Dark"));
+        dark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        dark.setTextColor(TEXT);
+        dark.setId(View.generateViewId());
+        final android.widget.RadioButton light = new android.widget.RadioButton(this);
+        light.setText(Icons.styled(this, Icons.LIGHT_MODE + " Light"));
+        light.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        light.setTextColor(TEXT);
+        light.setId(View.generateViewId());
+        rg.addView(dark, new LinearLayout.LayoutParams(0, -2, 1f));
+        rg.addView(light, new LinearLayout.LayoutParams(0, -2, 1f));
+        rg.check("light".equals(Prefs.theme) ? light.getId() : dark.getId());
+        rg.setOnCheckedChangeListener(new android.widget.RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.RadioGroup g, int id) {
+                Prefs.theme = id == light.getId() ? "light" : "dark";
+                Theme.apply(Prefs.theme);
+                Prefs.save(AdminActivity.this);
+            }
+        });
+        add(rg);
+
+        LinearLayout wall = new LinearLayout(this);
+        wall.setOrientation(LinearLayout.HORIZONTAL);
+        wall.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        wall.setPadding(0, dp(10), 0, dp(4));
+        wallpaperPreview = new android.widget.ImageView(this);
+        wallpaperPreview.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        wallpaperPreview.setBackground(Ui.card(this, 0xFFDDE2EA, 12));
+        wallpaperPreview.setClipToOutline(true);
+        wall.addView(wallpaperPreview, new LinearLayout.LayoutParams(dp(64), dp(112)));
+        LinearLayout wallButtons = new LinearLayout(this);
+        wallButtons.setOrientation(LinearLayout.VERTICAL);
+        wallButtons.setPadding(dp(14), 0, 0, 0);
+        wallpaperLabel = label("", 15, false);
+        wallButtons.addView(wallpaperLabel);
+        Button choose = linkButton(Icons.ADD_PHOTO_ALTERNATE + "  Choose a photo…", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("image/*");
+                if (!startForResult(i, REQ_WALLPAPER)) message("No photo picker found on this phone.");
+            }
+        });
+        wallButtons.addView(choose);
+        Button remove = linkButton(Icons.DELETE + "  Remove wallpaper", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Prefs.wallpaper = false;
+                Prefs.save(AdminActivity.this);
+                Wallpaper.remove(AdminActivity.this);
+                updateWallpaperViews();
+            }
+        });
+        remove.setTag("wallRemove");
+        wallButtons.addView(remove);
+        wall.addView(wallButtons, new LinearLayout.LayoutParams(0, -2, 1f));
+        add(wall);
+        updateWallpaperViews();
+
+        slider("Tile text size", 60, 150, 5, Prefs.textScale, new Fmt() {
+            public String f(int v) { return v + " %"; }
+        }, new IntSetter() {
+            public void set(int v) { Prefs.textScale = v; }
+        });
+    }
+
+    private void updateWallpaperViews() {
+        if (wallpaperPreview == null) return;
+        android.graphics.Bitmap b = Wallpaper.load(this, dp(64), dp(112));
+        wallpaperPreview.setImageBitmap(b);
+        wallpaperLabel.setText(b != null ? "Wallpaper: photo" : "Wallpaper: none (plain " + ("light".equals(Prefs.theme) ? "light" : "dark") + ")");
+        View remove = ((View) wallpaperLabel.getParent()).findViewWithTag("wallRemove");
+        if (remove != null) remove.setVisibility(b != null ? View.VISIBLE : View.GONE);
+    }
+
+    private void setWallpaper(final android.net.Uri uri) {
+        wallpaperLabel.setText("Loading the photo…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final boolean ok = Wallpaper.importFrom(getApplicationContext(), uri);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (ok) {
+                            Prefs.wallpaper = true;
+                            Prefs.save(AdminActivity.this);
+                        }
+                        if (isDestroyed()) return;
+                        updateWallpaperViews();
+                        if (!ok) message("Could not use this photo.");
+                    }
+                });
+            }
+        }).start();
     }
 
     // ---------------------------------------------------------------- tile order
 
     private String tileName(String key) {
-        if ("call".equals(key)) return "📞 Skambinti (Call)";
-        if ("sms".equals(key)) return "💬 Žinutės (Messages)";
-        if ("camera".equals(key)) return "📷 Fotografuoti (Camera)";
-        if ("photos".equals(key)) return "🖼️ Nuotraukos (Photos)";
-        if ("torch".equals(key)) return "🔦 Žibintuvėlis (Flashlight)";
-        if ("people".equals(key)) return "👤 People tiles (" + homePeople.list.size() + ")";
+        if ("call".equals(key)) return "Skambinti (Call)";
+        if ("sms".equals(key)) return "Žinutės (Messages)";
+        if ("camera".equals(key)) return "Fotografuoti (Camera)";
+        if ("photos".equals(key)) return "Nuotraukos (Photos)";
+        if ("torch".equals(key)) return "Žibintuvėlis (Flashlight)";
+        if ("people".equals(key)) return "People tiles (" + homePeople.list.size() + ")";
         return key;
     }
 
@@ -484,7 +629,8 @@ public class AdminActivity extends Activity {
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
             CheckBox cb = new CheckBox(this);
             cb.setText(tileName(key));
-            cb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+            cb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            cb.setTextColor(TEXT);
             cb.setChecked(Prefs.isShown(key));
             cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
                 @Override
@@ -494,7 +640,7 @@ public class AdminActivity extends Activity {
                 }
             });
             row.addView(cb, new LinearLayout.LayoutParams(0, -2, 1f));
-            Button up = small("▲");
+            Button up = small(Icons.KEYBOARD_ARROW_UP);
             up.setEnabled(idx > 0);
             up.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -505,7 +651,7 @@ public class AdminActivity extends Activity {
                     buildOrder();
                 }
             });
-            Button down = small("▼");
+            Button down = small(Icons.KEYBOARD_ARROW_DOWN);
             down.setEnabled(idx < order.size() - 1);
             down.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -524,42 +670,26 @@ public class AdminActivity extends Activity {
 
     // ---------------------------------------------------------------- search
 
-    /** Shows only settings whose text contains the search words (plus their section headings). */
+    /** Shows only settings whose text contains the search words; matching cards open. */
     private void applyFilter() {
         if (body == null) return;
-        List<View> group = new ArrayList<View>();
-        View header = null;
-        for (int i = 0; i < body.getChildCount(); i++) {
-            View v = body.getChildAt(i);
-            if ("section".equals(v.getTag())) {
-                filterGroup(header, group);
-                header = v;
-                group = new ArrayList<View>();
-            } else {
-                group.add(v);
+        boolean searching = !query.isEmpty();
+        for (Card c : cards) {
+            boolean titleHit = !searching || (c.title + " " + c.summary).toLowerCase(Locale.ROOT).contains(query);
+            boolean any = false;
+            for (int i = 0; i < c.content.getChildCount(); i++) {
+                View v = c.content.getChildAt(i);
+                boolean show;
+                if (v instanceof SeekBar) show = i > 0 && c.content.getChildAt(i - 1).getVisibility() == View.VISIBLE;
+                else show = titleHit || textOf(v).contains(query);
+                v.setVisibility(show ? View.VISIBLE : View.GONE);
+                any |= show;
             }
+            c.root.setVisibility(titleHit || any ? View.VISIBLE : View.GONE);
+            c.expand(searching || openCards.contains(c.title));
         }
-        filterGroup(header, group);
+        if (footer != null) footer.setVisibility(searching ? View.GONE : View.VISIBLE);
         filterApps();
-    }
-
-    private void filterGroup(View header, List<View> group) {
-        if (header == null) {
-            // title and intro: only while not searching
-            for (View v : group) v.setVisibility(query.isEmpty() ? View.VISIBLE : View.GONE);
-            return;
-        }
-        boolean headerHit = query.isEmpty() || textOf(header).contains(query);
-        boolean any = false;
-        for (int i = 0; i < group.size(); i++) {
-            View v = group.get(i);
-            boolean show;
-            if (v instanceof SeekBar) show = i > 0 && group.get(i - 1).getVisibility() == View.VISIBLE;
-            else show = headerHit || textOf(v).contains(query);
-            v.setVisibility(show ? View.VISIBLE : View.GONE);
-            any |= show;
-        }
-        header.setVisibility(any || headerHit ? View.VISIBLE : View.GONE);
     }
 
     /** Inside the open "All apps" list, show only matching app names. */
@@ -584,11 +714,11 @@ public class AdminActivity extends Activity {
         }
         if (!query.isEmpty() && any) {
             appsBox.setVisibility(View.VISIBLE);
-            View sectionHeader = null;
-            for (int i = 0; i < body.getChildCount(); i++) {
-                View v = body.getChildAt(i);
-                if ("section".equals(v.getTag())) sectionHeader = v;
-                if (v == appsBox && sectionHeader != null) sectionHeader.setVisibility(View.VISIBLE);
+            for (Card c : cards) {
+                if (c.content == appsBox.getParent()) {
+                    c.root.setVisibility(View.VISIBLE);
+                    c.expand(true);
+                }
             }
         }
     }
@@ -656,7 +786,8 @@ public class AdminActivity extends Activity {
                 EditText name = new EditText(AdminActivity.this);
                 name.setText(person.name);
                 name.setSingleLine(true);
-                name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+                name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+                name.setTextColor(TEXT);
                 name.addTextChangedListener(new TextWatcher() {
                     public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
                     public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -669,7 +800,7 @@ public class AdminActivity extends Activity {
                 texts.addView(label(person.number, 13, false));
                 row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
 
-                Button up = small("▲");
+                Button up = small(Icons.KEYBOARD_ARROW_UP);
                 up.setEnabled(idx > 0);
                 up.setOnClickListener(new View.OnClickListener() {
                     @Override
@@ -680,7 +811,7 @@ public class AdminActivity extends Activity {
                     }
                 });
                 row.addView(up);
-                Button del = small("✕");
+                Button del = small(Icons.CLOSE);
                 del.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -693,10 +824,7 @@ public class AdminActivity extends Activity {
                 box.addView(row);
             }
             if (list.size() < max) {
-                Button add = new Button(AdminActivity.this);
-                add.setText("+ Add person from contacts");
-                add.setAllCaps(false);
-                add.setOnClickListener(new View.OnClickListener() {
+                Button add = linkButton(Icons.ADD + "  Add person from contacts", new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         Intent pick = new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
@@ -724,6 +852,10 @@ public class AdminActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_WALLPAPER) {
+            if (res == RESULT_OK && data != null && data.getData() != null) setWallpaper(data.getData());
+            return;
+        }
         if (req == REQ_EXPORT || req == REQ_IMPORT) {
             if (res == RESULT_OK && data != null && data.getData() != null) {
                 if (req == REQ_EXPORT) exportTo(data.getData());
@@ -972,7 +1104,9 @@ public class AdminActivity extends Activity {
             b.setText(ri.loadLabel(pm));
             b.setAllCaps(false);
             b.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
-            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            b.setTextColor(TEXT);
+            b.setPadding(dp(8), 0, dp(8), 0);
             b.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -1072,45 +1206,149 @@ public class AdminActivity extends Activity {
         return Ui.dp(this, v);
     }
 
+    private void add(View v) {
+        target.addView(v);
+    }
+
     private TextView label(String s, float sp, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTextColor(0xFF222222);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextColor(bold || sp > 14 ? TEXT : TEXT2);
+        if (bold) t.setTypeface(Ui.medium());
+        t.setLineSpacing(0, 1.1f);
         t.setPadding(0, dp(4), 0, dp(4));
         return t;
     }
 
-    private void section(String s) {
-        TextView t = label(s, 19, true);
-        t.setTextColor(0xFF1565C0);
-        t.setPadding(0, dp(22), 0, dp(4));
-        t.setTag("section");
-        body.addView(t);
+    /** A collapsible white card; the helpers below add into it until the next section(). */
+    private final class Card {
+        final String title, summary;
+        final LinearLayout root, content;
+        final TextView chevron;
+
+        Card(String icon, int color, String title, String summary) {
+            this.title = title;
+            this.summary = summary;
+            root = new LinearLayout(AdminActivity.this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setBackground(Ui.card(AdminActivity.this, Color.WHITE, 20));
+            root.setClipToOutline(true);
+
+            LinearLayout head = new LinearLayout(AdminActivity.this);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            head.setPadding(dp(14), dp(12), dp(10), dp(12));
+            TypedValue tv = new TypedValue();
+            getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
+            head.setBackgroundResource(tv.resourceId);
+
+            TextView ic = new TextView(AdminActivity.this);
+            ic.setText(icon);
+            ic.setTypeface(Icons.typeface(AdminActivity.this));
+            ic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+            ic.setTextColor(Color.WHITE);
+            ic.setGravity(android.view.Gravity.CENTER);
+            ic.setIncludeFontPadding(false);
+            ic.setBackground(Ui.pill(AdminActivity.this, color));
+            head.addView(ic, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+            LinearLayout texts = new LinearLayout(AdminActivity.this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            texts.setPadding(dp(14), 0, dp(8), 0);
+            TextView t = new TextView(AdminActivity.this);
+            t.setText(title);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+            t.setTextColor(TEXT);
+            t.setTypeface(Ui.medium());
+            texts.addView(t);
+            TextView s2 = new TextView(AdminActivity.this);
+            s2.setText(summary);
+            s2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            s2.setTextColor(TEXT2);
+            texts.addView(s2);
+            head.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
+
+            chevron = new TextView(AdminActivity.this);
+            chevron.setTypeface(Icons.typeface(AdminActivity.this));
+            chevron.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
+            chevron.setTextColor(0xFF9AA3B0);
+            head.addView(chevron);
+            head.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (!query.isEmpty()) return;
+                    boolean open = content.getVisibility() != View.VISIBLE;
+                    if (open) openCards.add(Card.this.title);
+                    else openCards.remove(Card.this.title);
+                    expand(open);
+                }
+            });
+            root.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+            content = new LinearLayout(AdminActivity.this);
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.setPadding(dp(16), 0, dp(16), dp(14));
+            root.addView(content, new LinearLayout.LayoutParams(-1, -2));
+            expand(false);
+        }
+
+        void expand(boolean open) {
+            content.setVisibility(open ? View.VISIBLE : View.GONE);
+            chevron.setText(open ? Icons.EXPAND_LESS : Icons.EXPAND_MORE);
+        }
     }
 
-    private Button button(String text, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(text);
+    private void section(String icon, int color, String title, String summary) {
+        Card c = new Card(icon, color, title, summary);
+        cards.add(c);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, dp(5), 0, dp(5));
+        body.addView(c.root, lp);
+        target = c.content;
+    }
+
+    /** Flat text button, left-aligned, accent colour (may start with an icon). */
+    private Button linkButton(String text, View.OnClickListener l) {
+        Button b = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        b.setText(Icons.styled(this, text));
         b.setAllCaps(false);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        b.setTextColor(ACCENT);
+        b.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+        b.setPadding(0, dp(10), 0, dp(10));
+        b.setMinHeight(dp(48));
+        b.setMinimumHeight(dp(48));
         b.setOnClickListener(l);
-        body.addView(b);
         return b;
     }
 
-    private Button small(String text) {
-        Button b = new Button(this);
-        b.setText(text);
+    private Button button(String text, View.OnClickListener l) {
+        Button b = linkButton(text, l);
+        add(b);
+        return b;
+    }
+
+    private Button small(String icon) {
+        Button b = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        b.setText(icon);
+        b.setTypeface(Icons.typeface(this));
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        b.setTextColor(new android.content.res.ColorStateList(
+                new int[][]{new int[]{-android.R.attr.state_enabled}, new int[]{}},
+                new int[]{0x33000000, 0xFF4A5565}));
         b.setMinWidth(dp(48));
         b.setMinimumWidth(dp(48));
+        b.setPadding(0, 0, 0, 0);
         return b;
     }
 
     private void check(String text, boolean value, final Setter s) {
-        CheckBox cb = new CheckBox(this);
+        android.widget.Switch cb = new android.widget.Switch(this);
         cb.setText(text);
-        cb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        cb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        cb.setTextColor(TEXT);
+        cb.setPadding(0, dp(10), 0, dp(10));
         cb.setChecked(value);
         cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -1119,14 +1357,15 @@ public class AdminActivity extends Activity {
                 Prefs.save(AdminActivity.this);
             }
         });
-        body.addView(cb);
+        add(cb);
     }
 
     private void choiceSlider(final String text, final int[] values, int value, final Fmt fmt, final IntSetter s) {
         int idx = 0;
         for (int i = 0; i < values.length; i++) if (values[i] <= value) idx = i;
         final TextView t = label(text + ": " + fmt.f(values[idx]), 16, false);
-        body.addView(t);
+        t.setPadding(0, dp(10), 0, 0);
+        add(t);
         SeekBar sb = new SeekBar(this);
         sb.setMax(values.length - 1);
         sb.setProgress(idx);
@@ -1145,13 +1384,14 @@ public class AdminActivity extends Activity {
                 Prefs.save(AdminActivity.this);
             }
         });
-        body.addView(sb);
+        add(sb);
     }
 
     private void slider(final String text, final int min, int max, final int step, int value,
                         final Fmt fmt, final IntSetter s) {
         final TextView t = label(text + ": " + fmt.f(value), 16, false);
-        body.addView(t);
+        t.setPadding(0, dp(10), 0, 0);
+        add(t);
         SeekBar sb = new SeekBar(this);
         sb.setMax((max - min) / step);
         sb.setProgress(Math.max(0, Math.min((max - min) / step, (value - min) / step)));
@@ -1171,7 +1411,7 @@ public class AdminActivity extends Activity {
                 Prefs.save(AdminActivity.this);
             }
         });
-        body.addView(sb);
+        add(sb);
     }
 
     // ---------------------------------------------------------------- weather place

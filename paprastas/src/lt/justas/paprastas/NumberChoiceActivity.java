@@ -26,7 +26,7 @@ public class NumberChoiceActivity extends ListScreen {
             for (int i = 0; i < numbers.length; i++) {
                 final String number = numbers[i];
                 String type = types != null && i < types.length ? types[i] : "";
-                list.add(new Item("📞", type, number, Ui.TEAL, new BigButton.Action() {
+                list.add(new Item(Icons.CALL, type, number, Ui.GREEN, new BigButton.Action() {
                     @Override
                     public void run() {
                         Ui.dial(NumberChoiceActivity.this, name, number, photo);

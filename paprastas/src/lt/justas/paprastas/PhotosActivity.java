@@ -82,19 +82,19 @@ public class PhotosActivity extends Activity {
         });
         imageBox.addView(image, new FrameLayout.LayoutParams(-1, -1));
         zoomHint = Ui.text(this, "Palieskite vietą, kurią norite pamatyti", 20, Color.WHITE, false);
-        zoomHint.setBackgroundColor(0xAA000000);
+        zoomHint.setBackground(Ui.pill(this, 0xAA000000));
         int zp = Ui.dp(this, 8);
         zoomHint.setPadding(zp * 2, zp, zp * 2, zp);
         zoomHint.setVisibility(View.GONE);
         imageBox.addView(zoomHint, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
-        counter = Ui.text(this, "", 20, 0xFFBBBBBB, false);
-        counter.setBackgroundColor(0x88000000);
+        counter = Ui.text(this, "", 20, Color.WHITE, false);
+        counter.setBackground(Ui.pill(this, 0x88000000));
         int cp = Ui.dp(this, 6);
         counter.setPadding(cp * 2, cp, cp * 2, cp);
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         clp.topMargin = Ui.dp(this, 28);
         imageBox.addView(counter, clp);
-        message = Ui.text(this, "", 28, Color.WHITE, true);
+        message = Ui.text(this, "", 28, Theme.text, true);
         message.setVisibility(View.GONE);
         imageBox.addView(message, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         col.addView(imageBox, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -108,7 +108,7 @@ public class PhotosActivity extends Activity {
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        prev = new BigButton(this).set("◀", "Ankstesnė", Ui.PURPLE, Color.WHITE).sizes(54, 26);
+        prev = new BigButton(this).set(Icons.CHEVRON_LEFT, "Ankstesnė", Ui.PURPLE, Color.WHITE).sizes(54, 26);
         prev.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -118,7 +118,7 @@ public class PhotosActivity extends Activity {
                 }
             }
         });
-        next = new BigButton(this).set("▶", "Kita", Ui.PURPLE, Color.WHITE).sizes(54, 26);
+        next = new BigButton(this).set(Icons.CHEVRON_RIGHT, "Kita", Ui.PURPLE, Color.WHITE).sizes(54, 26);
         next.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -136,14 +136,14 @@ public class PhotosActivity extends Activity {
 
         LinearLayout zoomRow = new LinearLayout(this);
         zoomRow.setOrientation(LinearLayout.HORIZONTAL);
-        zoomOut = new BigButton(this).set("➖", "Mažinti", 0xFF37474F, Color.WHITE).sizes(34, 24).row(true);
+        zoomOut = new BigButton(this).set(Icons.ZOOM_OUT, "Mažinti", Ui.GREY, Color.WHITE).sizes(34, 24).inline(true);
         zoomOut.onTap(new BigButton.Action() {
             @Override
             public void run() {
                 setZoom(zoomLevel - 1);
             }
         });
-        zoomIn = new BigButton(this).set("➕", "Didinti", 0xFF37474F, Color.WHITE).sizes(34, 24).row(true);
+        zoomIn = new BigButton(this).set(Icons.ZOOM_IN, "Didinti", Ui.GREY, Color.WHITE).sizes(34, 24).inline(true);
         zoomIn.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -158,7 +158,7 @@ public class PhotosActivity extends Activity {
         zrl.topMargin = gap;
         controls.addView(zoomRow, zrl);
 
-        BigButton back = new BigButton(this).set(null, "◀  Grįžti", Ui.GREY, Color.WHITE);
+        BigButton back = new BigButton(this).set(Icons.ARROW_BACK, "Grįžti", Ui.GREY, Color.WHITE).inline(true);
         back.onTap(new BigButton.Action() {
             @Override
             public void run() {

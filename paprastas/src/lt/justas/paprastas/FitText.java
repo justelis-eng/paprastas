@@ -20,7 +20,7 @@ class FitText extends TextView {
         setIncludeFontPadding(false);
         setTextColor(color);
         setGravity(Gravity.CENTER_VERTICAL);
-        if (bold) setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        if (bold) setTypeface(Ui.medium());
         super.setTextSize(TypedValue.COMPLEX_UNIT_DIP, maxDp);
     }
 
@@ -34,7 +34,7 @@ class FitText extends TextView {
             float size = maxDp;
             while (size > minDp) {
                 p.setTextSize(size * d);
-                if (p.measureText(t, 0, t.length()) <= avail) break;
+                if (android.text.Layout.getDesiredWidth(t, p) <= avail) break;
                 size -= 1;
             }
             if (Math.abs(getTextSize() - size * d) > 0.5f) super.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);
