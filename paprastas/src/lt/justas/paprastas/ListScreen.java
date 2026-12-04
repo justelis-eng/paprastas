@@ -73,7 +73,8 @@ abstract class ListScreen extends Activity {
         col.setPadding(edge, Ui.dp(this, 24), edge, edge);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-        title = Ui.text(this, screenTitle(), 30, Theme.text, true);
+        title = new FitText(this, 30, 18, Theme.text, true);
+        title.setText(screenTitle());
         title.setGravity(Gravity.CENTER);
         col.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
@@ -95,7 +96,7 @@ abstract class ListScreen extends Activity {
 
         LinearLayout controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.HORIZONTAL);
-        up = new BigButton(this).set(Icons.KEYBOARD_ARROW_UP, "Ankstesni", Ui.GREY, Color.WHITE).sizes(40, 22);
+        up = new BigButton(this).set(Icons.KEYBOARD_ARROW_UP, "Ankstesni", Ui.GREY, Color.WHITE).sizes(40, 26);
         up.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -105,7 +106,7 @@ abstract class ListScreen extends Activity {
                 }
             }
         });
-        down = new BigButton(this).set(Icons.KEYBOARD_ARROW_DOWN, "Kiti", Ui.GREY, Color.WHITE).sizes(40, 22);
+        down = new BigButton(this).set(Icons.KEYBOARD_ARROW_DOWN, "Kiti", Ui.GREY, Color.WHITE).sizes(40, 26);
         down.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -116,18 +117,6 @@ abstract class ListScreen extends Activity {
             }
         });
         controls.addView(up, new LinearLayout.LayoutParams(0, -1, 1f));
-        if (middleLabel() != null) {
-            middle = new BigButton(this).set(middleIcon(), middleLabel(), Ui.BLUE, Color.WHITE).sizes(40, 22);
-            middle.onTap(new BigButton.Action() {
-                @Override
-                public void run() {
-                    onMiddle();
-                }
-            });
-            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, -1, 1f);
-            mp.leftMargin = gap;
-            controls.addView(middle, mp);
-        }
         LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(0, -1, 1f);
         dp.leftMargin = gap;
         controls.addView(down, dp);
@@ -142,9 +131,31 @@ abstract class ListScreen extends Activity {
                 finish();
             }
         });
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setOrientation(LinearLayout.HORIZONTAL);
+        if (middleLabel() != null) {
+            // e.g. "Raidė": next to Grįžti, so the arrows above keep room for big text
+            middle = new BigButton(this).set(middleIcon(), middleLabel(), Ui.BLUE, Color.WHITE).sizes(36, 28).inline(true);
+            middle.onTap(new BigButton.Action() {
+                @Override
+                public void run() {
+                    onMiddle();
+                }
+            });
+            bottom.addView(middle, new LinearLayout.LayoutParams(0, -1, 1f));
+            LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(0, -1, 1f);
+            kp.leftMargin = gap;
+            bottom.addView(back, kp);
+            back.sizes(36, 28);
+        } else {
+            bottom.addView(back, new LinearLayout.LayoutParams(0, -1, 1f));
+        }
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 76));
         bp.topMargin = gap;
-        col.addView(back, bp);
+        col.addView(bottom, bp);
+
+        BigButton.matchLabels(up, down);
+        BigButton.matchLabels(middle, back);
 
         setContentView(root);
         render();

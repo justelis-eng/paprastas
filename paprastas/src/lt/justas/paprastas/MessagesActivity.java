@@ -56,7 +56,8 @@ public class MessagesActivity extends Activity {
         col.setPadding(edge, Ui.dp(this, 24), edge, edge);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-        sender = Ui.text(this, "", 30, Theme.text, true);
+        sender = new FitText(this, 30, 18, Theme.text, true);
+        sender.setGravity(android.view.Gravity.CENTER);
         sender.setSingleLine(true);
         sender.setEllipsize(TextUtils.TruncateAt.END);
         col.addView(sender, new LinearLayout.LayoutParams(-1, -2));
@@ -140,6 +141,9 @@ public class MessagesActivity extends Activity {
         LinearLayout.LayoutParams bottomP = new LinearLayout.LayoutParams(-1, Ui.dp(this, 90));
         bottomP.topMargin = gap;
         col.addView(bottom, bottomP);
+
+        BigButton.matchLabels(newer, older);
+        BigButton.matchLabels(callBack, back);
 
         setContentView(root);
         newer.setEnabled(false);

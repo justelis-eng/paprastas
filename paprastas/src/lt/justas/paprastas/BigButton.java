@@ -301,7 +301,7 @@ class BigButton extends View {
                 float cr = Math.min(r * 0.82f, iconDp * d * scale * 0.75f);
                 circle.setColor((textColor & 0x00FFFFFF) | 0x2E000000);
                 c.drawCircle(cx, cy, cr, circle);
-                drawGlyph(c, icon, cx, cy, cr * 1.25f, textColor);
+                drawGlyph(c, icon, cx, cy, cr * (thinGlyph(icon) ? 1.7f : 1.25f), textColor);
             } else {
                 drawGlyph(c, icon, cx, cy, Math.min(iconDp * d * scale, areaH * 0.85f), textColor);
             }
@@ -311,8 +311,7 @@ class BigButton extends View {
             labelPaint.setColor(textColor);
             Paint.FontMetrics fm = labelPaint.getFontMetrics();
             float baseline = hasTop ? h - pad - labelSize * 0.25f - fm.descent : h / 2f - (fm.ascent + fm.descent) / 2f;
-            String t = TextUtils.ellipsize(label, labelPaint, w - 2 * pad, TextUtils.TruncateAt.END).toString();
-            c.drawText(t, w / 2f, baseline, labelPaint);
+            drawFitted(c, labelPaint, label, w / 2f, baseline, w - 2 * pad);
         }
     }
 
@@ -343,61 +342,171 @@ class BigButton extends View {
         if (avail <= 0 || label == null) return;
         boolean hasSub = sub != null && !sub.isEmpty();
 
-        labelPaint.setTextAlign(Paint.Align.LEFT);
-        float ls = fit(labelPaint, label, avail, labelDp * d * scale, 12 * d);
-        ls = Math.min(ls, h * (hasSub ? 0.34f : 0.42f));
-        labelPaint.setTextSize(ls);
-        labelPaint.setColor(fg);
-        if (!hasSub) {
-            Paint.FontMetrics fm = labelPaint.getFontMetrics();
-            String t = TextUtils.ellipsize(label, labelPaint, avail, TextUtils.TruncateAt.END).toString();
-            c.drawText(t, x, h / 2f - (fm.ascent + fm.descent) / 2f, labelPaint);
-            return;
+        // Name on one or two lines, the small line under it on one or two lines:
+        // whichever keeps the name biggest while the small line stays readable.
+        float target = labelDp * d * scale;
+        float maxH = h - 16 * d;
+        String[][] labelOpts = {new String[]{label}, splitLine(label, " ")};
+        String[][] subOpts = hasSub ? new String[][]{new String[]{sub}, splitLine(sub, " · ")} : new String[][]{new String[0]};
+        String[] bestL = labelOpts[0], bestS = subOpts[0];
+        float bestLs = -1, bestSs = 0;
+        boolean bestOk = false;
+        int bestLines = 99;
+        for (String[] L : labelOpts) {
+            if (L == null) continue;
+            for (String[] S : subOpts) {
+                if (S == null) continue;
+                float ls = target;
+                for (String t : L) ls = Math.min(ls, fit(labelPaint, t, avail, target, 12 * d));
+                if (L.length == 1 && S.length == 0) ls = Math.min(ls, h * 0.42f);
+                float ss = 0;
+                if (S.length > 0) {
+                    ss = ls * 0.68f;
+                    for (String t : S) ss = Math.min(ss, fit(subPaint, t, avail, ls * 0.68f, 11 * d));
+                }
+                float need = (L.length * ls + S.length * ss) * 1.17f;
+                if (need > maxH) {
+                    float k = maxH / need;
+                    ls *= k;
+                    ss *= k;
+                }
+                boolean ok = S.length == 0 || ss >= 12.5f * d;
+                int lines = L.length + S.length;
+                boolean better;
+                if (ok != bestOk) better = ok;
+                else if (lines < bestLines) better = ls > bestLs * 1.12f;   // fewer lines unless clearly smaller
+                else if (lines > bestLines) better = ls > bestLs * 1.12f;   // more lines only if clearly bigger
+                else better = ls > bestLs;
+                if (bestLs < 0 || better) {
+                    bestL = L;
+                    bestS = S;
+                    bestLs = ls;
+                    bestSs = ss;
+                    bestOk = ok;
+                    bestLines = lines;
+                }
+            }
         }
-        float ss = fit(subPaint, sub, avail, ls * 0.68f, 11 * d);
-        subPaint.setTextSize(ss);
+
+        labelPaint.setTextAlign(Paint.Align.LEFT);
+        labelPaint.setTextSize(bestLs);
+        labelPaint.setColor(fg);
         subPaint.setTextAlign(Paint.Align.LEFT);
+        subPaint.setTextSize(bestSs);
         subPaint.setColor(fg2);
         Paint.FontMetrics fl = labelPaint.getFontMetrics();
         Paint.FontMetrics fs = subPaint.getFontMetrics();
         float lh = fl.descent - fl.ascent, sh = fs.descent - fs.ascent;
-        float top = (h - lh - sh) / 2f;
-        String t = TextUtils.ellipsize(label, labelPaint, avail, TextUtils.TruncateAt.END).toString();
-        c.drawText(t, x, top - fl.ascent, labelPaint);
-        String s = TextUtils.ellipsize(sub, subPaint, avail, TextUtils.TruncateAt.END).toString();
-        c.drawText(s, x, top + lh - fs.ascent, subPaint);
+        float y = (h - bestL.length * lh - bestS.length * sh) / 2f;
+        for (String t : bestL) {
+            drawFitted(c, labelPaint, t, x, y - fl.ascent, avail);
+            y += lh;
+        }
+        for (String t : bestS) {
+            drawFitted(c, subPaint, t, x, y - fs.ascent, avail);
+            y += sh;
+        }
     }
 
+    /** Two lines split at the separator nearest the middle, or null if there is none. */
+    private static String[] splitLine(String t, String sep) {
+        int best = -1;
+        for (int i = t.indexOf(sep); i > 0; i = t.indexOf(sep, i + 1)) {
+            if (best < 0 || Math.abs(i - t.length() / 2) < Math.abs(best - t.length() / 2)) best = i;
+        }
+        if (best <= 0 || best + sep.length() >= t.length()) return null;
+        return new String[]{t.substring(0, best).trim(), t.substring(best + sep.length()).trim()};
+    }
+
+    /**
+     * Inline label size for this button: icon beside the text, or (when that would make the
+     * text much smaller, e.g. a narrow button) icon above the text. stacked[0] tells which.
+     */
+    private float inlineLabelPx(float d, float w, float h, boolean useShared, boolean[] stacked) {
+        float pad = 14 * d, gap = 12 * d;
+        float scale = Prefs.textScale / 100f;
+        boolean hasIcon = icon != null && !icon.isEmpty();
+        float cap = useShared && sharedLabelPx > 0 ? sharedLabelPx : Float.MAX_VALUE;
+        float target = Math.min(Math.min(labelDp * d * scale, h * 0.42f), cap);
+        float gs0 = hasIcon ? Math.min(h * 0.55f, iconDp * d * scale) : 0;
+        float ls = fit(labelPaint, label, w - 2 * pad - (hasIcon ? gs0 * 0.8f + gap : 0), target, 12 * d);
+        if (hasIcon) {
+            // the icon shrinks with small text, which leaves the text a little more room
+            float gs = Math.min(gs0, ls * 1.5f);
+            ls = fit(labelPaint, label, w - 2 * pad - gs * 0.8f - gap, target, 12 * d);
+        }
+        stacked[0] = false;
+        if (hasIcon) {
+            float st = Math.min(Math.min(labelDp * d * scale, h * 0.3f), cap);
+            float ss = fit(labelPaint, label, w - 2 * pad, st, 12 * d);
+            if (ss > ls * 1.15f) {
+                stacked[0] = true;
+                return ss;
+            }
+        }
+        return ls;
+    }
+
+    private final boolean[] stackedOut = new boolean[1];
+
     private void drawInline(Canvas c, float d, float w, float h) {
-        float pad = 14 * d;
+        float pad = 14 * d, gap = 12 * d;
         float scale = Prefs.textScale / 100f;
         boolean hasLabel = label != null && !label.isEmpty();
         boolean hasIcon = icon != null && !icon.isEmpty();
-        float gap = 12 * d;
-        float ls = 0, lw = 0;
         float gs = hasIcon ? Math.min(h * 0.55f, iconDp * d * scale) : 0;
-        if (hasLabel) {
-            labelPaint.setTextAlign(Paint.Align.LEFT);
-            float avail = w - 2 * pad - (hasIcon ? gs + gap : 0);
-            ls = fit(labelPaint, label, avail, labelDp * d * scale, 12 * d);
-            ls = Math.min(ls, h * 0.42f);
-            labelPaint.setTextSize(ls);
-            lw = Math.min(labelPaint.measureText(label), avail);
-            if (hasIcon) gs = Math.min(gs, ls * 1.5f);
+        if (!hasLabel) {
+            if (hasIcon) drawGlyph(c, icon, w / 2f, h / 2f, gs, textColor);
+            return;
         }
+        float ls = inlineLabelPx(d, w, h, true, stackedOut);
+        labelPaint.setTextSize(ls);
+        labelPaint.setColor(textColor);
+        Paint.FontMetrics fm = labelPaint.getFontMetrics();
+        if (stackedOut[0]) {
+            // icon above the text
+            labelPaint.setTextAlign(Paint.Align.CENTER);
+            float th = fm.descent - fm.ascent;
+            float g = Math.min(gs, Math.max(ls, h - 2 * pad - th - 4 * d));
+            float top = (h - (g + 4 * d + th)) / 2f;
+            drawGlyph(c, icon, w / 2f, top + g / 2f, g, textColor);
+            drawFitted(c, labelPaint, label, w / 2f, top + g + 4 * d - fm.ascent, w - 2 * pad);
+            return;
+        }
+        if (hasIcon) gs = Math.min(gs, ls * 1.5f);
+        labelPaint.setTextAlign(Paint.Align.LEFT);
         float glyphW = hasIcon ? gs * 0.8f : 0;
-        float total = glyphW + (hasIcon && hasLabel ? gap : 0) + lw;
-        float x = (w - total) / 2f;
+        float avail = w - 2 * pad - (hasIcon ? glyphW + gap : 0);
+        float lw = Math.min(labelPaint.measureText(label), avail);
+        float x = (w - (glyphW + (hasIcon ? gap : 0) + lw)) / 2f;
         if (hasIcon) {
             drawGlyph(c, icon, x + glyphW / 2f, h / 2f, gs, textColor);
-            x += glyphW + (hasLabel ? gap : 0);
+            x += glyphW + gap;
         }
-        if (hasLabel) {
-            labelPaint.setColor(textColor);
-            Paint.FontMetrics fm = labelPaint.getFontMetrics();
-            String t = TextUtils.ellipsize(label, labelPaint, lw + 1, TextUtils.TruncateAt.END).toString();
-            c.drawText(t, x, h / 2f - (fm.ascent + fm.descent) / 2f, labelPaint);
+        drawFitted(c, labelPaint, label, x, h / 2f - (fm.ascent + fm.descent) / 2f, avail);
+    }
+
+    /**
+     * Draws a label that was sized to fit. If it is still a little too wide (fonts measure
+     * slightly differently), it is narrowed a bit; "…" only when even that is not enough.
+     */
+    private static void drawFitted(Canvas c, TextPaint p, String t, float x, float y, float maxW) {
+        float tw = p.measureText(t);
+        if (tw <= maxW) {
+            c.drawText(t, x, y, p);
+            return;
         }
+        float sx = maxW / tw;
+        p.setTextScaleX(Math.max(0.82f, sx));
+        if (sx < 0.82f) t = TextUtils.ellipsize(t, p, maxW, TextUtils.TruncateAt.END).toString();
+        c.drawText(t, x, y, p);
+        p.setTextScaleX(1f);
+    }
+
+    /** Arrows and chevrons look small at the normal icon size. */
+    private static boolean thinGlyph(String g) {
+        return Icons.CHEVRON_LEFT.equals(g) || Icons.CHEVRON_RIGHT.equals(g)
+                || Icons.KEYBOARD_ARROW_UP.equals(g) || Icons.KEYBOARD_ARROW_DOWN.equals(g);
     }
 
     private void drawGlyph(Canvas c, String g, float cx, float cy, float size, int col) {
@@ -449,6 +558,7 @@ class BigButton extends View {
     // ------------------------------------------------------------------ helpers
 
     private static float fit(Paint p, String t, float maxW, float start, float min) {
+        maxW *= 0.98f; // spare room: the font is measured slightly differently when drawn
         p.setTextSize(start);
         float mw = p.measureText(t);
         if (mw <= maxW || mw <= 0) return start;
@@ -465,10 +575,30 @@ class BigButton extends View {
     float naturalLabelPx() {
         float d = getResources().getDisplayMetrics().density;
         float w = getWidth(), h = getHeight();
-        if (w <= 0 || h <= 0 || label == null || label.isEmpty() || row || inline) return -1;
-        boolean hasTop = photo != null || initials != null || (icon != null && !icon.isEmpty());
+        if (w <= 0 || h <= 0 || label == null || label.isEmpty() || row) return -1;
+        if (inline) return inlineLabelPx(d, w, h, false, new boolean[1]);
+        boolean hasTop = photo != null || appIcon != null || initials != null || (icon != null && !icon.isEmpty());
         float s = fit(labelPaint, label, w - 24 * d, labelDp * d * Prefs.textScale / 100f, 12 * d);
         return Math.min(s, h * (hasTop ? 0.24f : 0.5f));
+    }
+
+    /** Keeps buttons that sit together (e.g. Previous / Next) on one label size, after every layout. */
+    static void matchLabels(BigButton... group) {
+        final java.util.List<BigButton> list = new java.util.ArrayList<BigButton>();
+        for (BigButton b : group) if (b != null) list.add(b);
+        View.OnLayoutChangeListener l = new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (r - l == or - ol && b - t == ob - ot) return;
+                v.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        sameLabelSize(list);
+                    }
+                });
+            }
+        };
+        for (BigButton b : list) b.addOnLayoutChangeListener(l);
     }
 
     /** Make a group of tiles share one label size (the smallest that fits all of them). */

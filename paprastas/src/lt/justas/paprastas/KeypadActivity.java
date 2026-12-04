@@ -30,7 +30,8 @@ public class KeypadActivity extends Activity {
         col.setPadding(edge, Ui.dp(this, 24), edge, edge);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-        display = Ui.text(this, "", 40, Theme.text, true);
+        display = new FitText(this, 40, 22, Theme.text, true);
+        display.setGravity(android.view.Gravity.CENTER);
         display.setSingleLine(true);
         display.setEllipsize(TextUtils.TruncateAt.START);
         col.addView(display, new LinearLayout.LayoutParams(-1, Ui.dp(this, 72)));

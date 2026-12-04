@@ -169,6 +169,9 @@ public class PhotosActivity extends Activity {
         blp.topMargin = gap;
         controls.addView(back, blp);
 
+        BigButton.matchLabels(prev, next);
+        BigButton.matchLabels(zoomOut, zoomIn);
+
         setContentView(root);
         prev.setEnabled(false);
         next.setEnabled(false);

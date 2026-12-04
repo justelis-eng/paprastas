@@ -34,7 +34,7 @@ class FitText extends TextView {
             float size = maxDp;
             while (size > minDp) {
                 p.setTextSize(size * d);
-                if (android.text.Layout.getDesiredWidth(t, p) <= avail) break;
+                if (android.text.Layout.getDesiredWidth(t, p) <= avail * 0.98f) break;
                 size -= 1;
             }
             if (Math.abs(getTextSize() - size * d) > 0.5f) super.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);

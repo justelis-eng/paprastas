@@ -63,19 +63,15 @@ public class PhoneMenuActivity extends Activity {
             }
             col.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-            // Kontaktai / Skambučiai / Numeris in one row
+            // Kontaktai | Skambučiai in one row (two wide tiles keep the text big)
             LinearLayout menu = new LinearLayout(this);
             menu.setOrientation(LinearLayout.HORIZONTAL);
-            contacts.sizes(36, 20);
-            recents.sizes(36, 20);
-            keypad.sizes(36, 20);
+            contacts.sizes(40, 26);
+            recents.sizes(40, 26);
             menu.addView(contacts, new LinearLayout.LayoutParams(0, -1, 1f));
             LinearLayout.LayoutParams m2 = new LinearLayout.LayoutParams(0, -1, 1f);
             m2.leftMargin = gap;
             menu.addView(recents, m2);
-            LinearLayout.LayoutParams m3 = new LinearLayout.LayoutParams(0, -1, 1f);
-            m3.leftMargin = gap;
-            menu.addView(keypad, m3);
             LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 100));
             mp.topMargin = Ui.dp(this, 14);
             col.addView(menu, mp);
@@ -89,7 +85,23 @@ public class PhoneMenuActivity extends Activity {
         });
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 72));
         bp.topMargin = gap;
-        col.addView(back, bp);
+        if (quick.isEmpty()) {
+            col.addView(back, bp);
+            BigButton.matchLabels(contacts, recents, keypad);
+        } else {
+            // Numeris | Grįžti at the bottom
+            LinearLayout bottom = new LinearLayout(this);
+            bottom.setOrientation(LinearLayout.HORIZONTAL);
+            keypad.sizes(36, 28).inline(true);
+            back.sizes(36, 28);
+            bottom.addView(keypad, new LinearLayout.LayoutParams(0, -1, 1f));
+            LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(0, -1, 1f);
+            kp.leftMargin = gap;
+            bottom.addView(back, kp);
+            col.addView(bottom, bp);
+            BigButton.matchLabels(contacts, recents);
+            BigButton.matchLabels(keypad, back);
+        }
 
         setContentView(root);
     }

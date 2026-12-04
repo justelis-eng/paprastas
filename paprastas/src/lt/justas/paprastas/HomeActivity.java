@@ -223,8 +223,8 @@ public class HomeActivity extends Activity {
             }
         });
         missedRow.addView(missedTile, new LinearLayout.LayoutParams(0, -1, 1f));
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(this, 84), -1);
-        dl.leftMargin = Ui.dp(this, 12);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(this, 64), -1);
+        dl.leftMargin = Ui.dp(this, 10);
         missedRow.addView(dismiss, dl);
         missedRow.setVisibility(View.GONE);
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, Ui.dp(this, 96));
@@ -496,10 +496,11 @@ public class HomeActivity extends Activity {
         }
         final boolean callable = Ui.isPhoneNumber(m.number);
         String who = m.name != null && !m.name.isEmpty() ? m.name : (callable ? m.number : "Nežinomas numeris");
-        String sub = "Praleistas skambutis · " + Ui.when(m.date) + (m.count > 1 ? " · iš viso " + m.count : "");
-        android.graphics.Bitmap photo = Ui.contactPhoto(this, m.photo);
+        String sub = (m.count > 1 ? Ui.lt(m.count, "praleistas", "praleisti", "praleistų") : "Praleistas")
+                + " · " + Ui.when(m.date);
         final String name = who;
-        missedTile.set(photo == null ? Icons.CALL_MISSED : null, who, Ui.RED, Color.WHITE).sub(sub).photo(photo);
+        // text only (no photo or icon circle): the strip is narrow and the name must stay big
+        missedTile.set(null, who, Ui.RED, Color.WHITE).sub(sub).photo(null);
         missedTile.onTap(callable ? new BigButton.Action() {
             @Override
             public void run() {

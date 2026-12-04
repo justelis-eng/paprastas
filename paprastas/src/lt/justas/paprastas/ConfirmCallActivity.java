@@ -81,6 +81,8 @@ public class ConfirmCallActivity extends Activity {
         lp.topMargin = Ui.dp(this, 20);
         col.addView(no, lp);
 
+        BigButton.matchLabels(yes, no);
+
         setContentView(root);
         handler.postDelayed(timeout, 20000);
     }
