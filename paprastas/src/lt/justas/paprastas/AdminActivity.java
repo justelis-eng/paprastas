@@ -320,6 +320,13 @@ public class AdminActivity extends Activity {
         check("Call volume to maximum when a call starts", Prefs.callMaxVolume, new Setter() {
             public void set(boolean v) { Prefs.callMaxVolume = v; }
         });
+        check("Always maximum volume on everything (ringtone, notifications, media, alarm, calls); "
+                + "volume keys and silent/vibrate are put back", Prefs.maxVolume, new Setter() {
+            public void set(boolean v) {
+                Prefs.maxVolume = v;
+                Volumes.maxAll(AdminActivity.this);
+            }
+        });
         slider("Baigti panel height during a call (from the bottom up to the photo)",
                 15, 70, 1, Prefs.endBarPct, new Fmt() {
             public String f(int v) { return v + " % of the screen"; }

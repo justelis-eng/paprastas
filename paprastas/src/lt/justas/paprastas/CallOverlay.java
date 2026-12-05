@@ -56,6 +56,8 @@ final class CallOverlay {
         }
         Prefs.load(c);
         if (TelephonyManager.EXTRA_STATE_OFFHOOK.equals(state) && Prefs.callMaxVolume) maxVolumeSoon(c);
+        if (TelephonyManager.EXTRA_STATE_RINGING.equals(state)) Volumes.maxAll(c); // ring loud
+        Volumes.watch(c);
         if (!Prefs.callButtons || !Settings.canDrawOverlays(c)) return;
         if (number != null && number.isEmpty()) number = null;
         if (TelephonyManager.EXTRA_STATE_RINGING.equals(state)) {

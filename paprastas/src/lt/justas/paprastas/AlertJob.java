@@ -17,6 +17,8 @@ public class AlertJob extends JobService {
             @Override
             public void run() {
                 try {
+                    Prefs.load(getApplicationContext());
+                    Volumes.maxAll(getApplicationContext());
                     Alerts.runChecks(getApplicationContext());
                 } catch (Throwable ignored) {
                 }

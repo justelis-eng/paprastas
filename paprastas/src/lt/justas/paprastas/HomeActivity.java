@@ -251,6 +251,8 @@ public class HomeActivity extends Activity {
         }
         Ui.immersive(this);
         grantCallButtonPermissions();
+        Volumes.watch(this);
+        Volumes.maxAll(this);
         int edge = Ui.dp(this, Prefs.edgeDp);
         // Dead zone only around the tiles; the header can use the full width.
         column.setPadding(0, Ui.dp(this, 22), 0, 0);
