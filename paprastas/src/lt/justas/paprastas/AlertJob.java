@@ -20,6 +20,7 @@ public class AlertJob extends JobService {
                 try {
                     Prefs.load(getApplicationContext());
                     Volumes.maxAll(getApplicationContext());
+                    Remote.ensureStream(getApplicationContext()); // restarts the live connection if the app was closed
                     if (params.getJobId() == CMD_JOB_ID) Remote.poll(getApplicationContext());
                     else Alerts.runChecks(getApplicationContext());
                 } catch (Throwable ignored) {

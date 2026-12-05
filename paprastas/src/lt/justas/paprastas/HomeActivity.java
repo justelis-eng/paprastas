@@ -254,6 +254,7 @@ public class HomeActivity extends Activity {
         Volumes.watch(this);
         Volumes.maxAll(this);
         Remote.pollSoon(this);
+        Remote.ensureStream(this);
         int edge = Ui.dp(this, Prefs.edgeDp);
         // Dead zone only around the tiles; the header can use the full width.
         column.setPadding(0, Ui.dp(this, 22), 0, 0);

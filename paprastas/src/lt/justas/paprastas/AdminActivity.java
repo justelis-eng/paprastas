@@ -191,6 +191,13 @@ public class AdminActivity extends Activity {
         section(Icons.APPS, Ui.BLUE, "Apps & phone settings", "All apps, Android settings, permissions, remote help");
         permStatus = label("", 14, false);
         add(permStatus);
+        button("Grant missing permissions", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                // groups already allowed (SMS, Phone) get their new parts without any question
+                requestAllPermissions();
+            }
+        });
         button("Permissions → open App info", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -439,7 +446,8 @@ public class AdminActivity extends Activity {
         });
         add(label("Remote commands: type them in the same ntfy topic as the alerts: \"update\" (install a "
                 + "new version now), \"status\", or \"sms <number> <text>\" to send a text from her phone. "
-                + "The phone checks when her home screen opens and about every 15 minutes; it answers in the same topic.",
+                + "Answered within seconds while the phone has internet (otherwise within about 15 minutes). "
+                + "For this to work while the phone sleeps: Settings → Apps → Paprastas → Battery → Unrestricted.",
                 13, false));
         final TextView remoteInfo = label(Remote.info(this), 13, false);
         add(remoteInfo);
@@ -1325,7 +1333,9 @@ public class AdminActivity extends Activity {
                 + "   contacts " + mark(Manifest.permission.READ_CONTACTS)
                 + "   photos " + mark(photosPermission())
                 + "\ncall history " + mark(Manifest.permission.READ_CALL_LOG)
-                + (Ui.smsReaderAvailable(this) ? "   SMS " + mark(Manifest.permission.READ_SMS) : "")
+                + (Ui.smsReaderAvailable(this) ? "\nSMS read " + mark(Manifest.permission.READ_SMS)
+                + "   send " + mark("android.permission.SEND_SMS")
+                + "   receive/forward " + mark("android.permission.RECEIVE_SMS") : "")
                 + "\ncall buttons " + (CallOverlay.permitted(this) ? "✓" : "✗ (Phone permission + Appear on top)")
                 + "\nTap the button below, then Permissions, and allow each one. If one is greyed out "
                 + "(Call logs / SMS): go back, tap ⋮ (top right) → Allow restricted settings, then try again. "

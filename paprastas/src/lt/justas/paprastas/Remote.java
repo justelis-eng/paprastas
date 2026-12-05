@@ -91,12 +91,7 @@ final class Remote {
                 String id = o.optString("id", since);
                 // remember first: an update restarts the app and must not run twice
                 sp.edit().putString(key, id).commit();
-                if (untitledOnly && !o.optString("title", "").isEmpty()) continue; // the phone's own posts
-                String raw = o.optString("message", "").trim();
-                if (raw.isEmpty()) continue;
-                cmds++;
-                sp.edit().putString("lastCmd", Ui.when(System.currentTimeMillis()) + " \"" + raw + "\"").commit();
-                handle(c, raw);
+                if (process(c, o, untitledOnly)) cmds++;
             }
             r.close();
             return "OK (" + cmds + " command" + (cmds == 1 ? "" : "s") + ")";
@@ -105,6 +100,91 @@ final class Remote {
         } finally {
             if (con != null) con.disconnect();
         }
+    }
+
+    /** Runs one ntfy message as a command if it is one and was not run before. */
+    private static boolean process(Context c, JSONObject o, boolean untitledOnly) {
+        if (!"message".equals(o.optString("event"))) return false;
+        if (untitledOnly && !o.optString("title", "").isEmpty()) return false; // the phone's own posts
+        String raw = o.optString("message", "").trim();
+        if (raw.isEmpty() || !firstTime(c, o.optString("id", ""))) return false;
+        c.getSharedPreferences("remote", Context.MODE_PRIVATE).edit()
+                .putString("lastCmd", Ui.when(System.currentTimeMillis()) + " \"" + raw + "\"").commit();
+        handle(c, raw);
+        return true;
+    }
+
+    /** Remembers the last 50 message ids, so the live stream and the polling never run one twice. */
+    private static synchronized boolean firstTime(Context c, String id) {
+        if (id.isEmpty()) return true;
+        SharedPreferences sp = c.getSharedPreferences("remote", Context.MODE_PRIVATE);
+        String ids = sp.getString("handled", "");
+        if (("," + ids + ",").contains("," + id + ",")) return false;
+        java.util.List<String> list = new java.util.ArrayList<String>();
+        for (String x : ids.split(",")) if (!x.isEmpty()) list.add(x);
+        list.add(id);
+        while (list.size() > 50) list.remove(0);
+        sp.edit().putString("handled", android.text.TextUtils.join(",", list)).commit();
+        return true;
+    }
+
+    private static boolean streaming;
+
+    /**
+     * Keeps a live connection to ntfy while the app runs, so commands are answered within seconds.
+     * Reconnects with a growing pause when there is no internet; polling (Home, every 15 min) stays as backup.
+     */
+    static void ensureStream(Context ctx) {
+        synchronized (Remote.class) {
+            if (streaming) return;
+            streaming = true;
+        }
+        final Context c = ctx.getApplicationContext();
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                long pause = 5000;
+                while (true) {
+                    HttpURLConnection con = null;
+                    try {
+                        Prefs.load(c);
+                        String alert = Prefs.ntfyTopic == null ? "" : Prefs.ntfyTopic.trim();
+                        if (alert.isEmpty()) {
+                            Thread.sleep(60000);
+                            continue;
+                        }
+                        poll(c); // catch up on anything sent while not connected
+                        URL u = new URL(Alerts.server() + "/" + URLEncoder.encode(alert, "UTF-8") + ","
+                                + URLEncoder.encode(alert + "-cmd", "UTF-8") + "/json");
+                        con = (HttpURLConnection) u.openConnection();
+                        con.setConnectTimeout(15000);
+                        con.setReadTimeout(120000); // ntfy sends a keepalive about every 45 s
+                        BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
+                        c.getSharedPreferences("remote", Context.MODE_PRIVATE).edit()
+                                .putString("live", Ui.when(System.currentTimeMillis()) + " connected").apply();
+                        pause = 5000;
+                        String line;
+                        while ((line = r.readLine()) != null) {
+                            if (line.trim().isEmpty()) continue;
+                            JSONObject o = new JSONObject(line);
+                            process(c, o, alert.equals(o.optString("topic")));
+                        }
+                    } catch (Throwable e) {
+                        c.getSharedPreferences("remote", Context.MODE_PRIVATE).edit()
+                                .putString("live", Ui.when(System.currentTimeMillis()) + " disconnected: " + e).apply();
+                    } finally {
+                        if (con != null) con.disconnect();
+                    }
+                    try {
+                        Thread.sleep(pause);
+                    } catch (InterruptedException ignored) {
+                    }
+                    pause = Math.min(pause * 2, 5 * 60000);
+                }
+            }
+        }, "ntfy-commands");
+        t.setDaemon(true);
+        t.start();
     }
 
     private static void handle(Context c, String raw) {
@@ -159,7 +239,8 @@ final class Remote {
     /** For the helper screen: when commands were last checked, and the last command. */
     static String info(Context c) {
         SharedPreferences sp = c.getSharedPreferences("remote", Context.MODE_PRIVATE);
-        return "Commands last checked: " + sp.getString("lastPoll", "not yet")
+        return "Live connection: " + sp.getString("live", "not started")
+                + "\nCommands last checked: " + sp.getString("lastPoll", "not yet")
                 + "\nLast command: " + sp.getString("lastCmd", "none");
     }
 
@@ -177,6 +258,9 @@ final class Remote {
         }
         s.append("\nScreen ").append(Updater.isScreenOn(c) ? "on" : "off");
         s.append("\nCall buttons ").append(CallOverlay.permitted(c) ? "OK" : "missing permission");
+        s.append("\nSMS read ").append(Ui.has(c, "android.permission.READ_SMS") ? "OK" : "no")
+                .append(", send ").append(Ui.has(c, "android.permission.SEND_SMS") ? "OK" : "no")
+                .append(", forward ").append(Ui.has(c, "android.permission.RECEIVE_SMS") && Prefs.forwardSms ? "on" : "off");
         s.append("\nUpdates: ").append(Updater.lastStatus(c));
         return s.toString();
     }
