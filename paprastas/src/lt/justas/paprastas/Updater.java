@@ -95,6 +95,11 @@ final class Updater {
                 && System.currentTimeMillis() - sp(c).getLong("lastCheck", 0) > Math.max(15, Prefs.updateEveryMin) * 60_000L;
     }
 
+    /** How the last install was started (for the alert), e.g. "started from the helper screen". */
+    static String installHow(Context c) {
+        return sp(c).getString("installHow", "");
+    }
+
     static String lastStatus(Context c) {
         return sp(c).getString("status", "");
     }
@@ -160,6 +165,9 @@ final class Updater {
             } finally {
                 fo.close();
             }
+            // remembered for the "updated" alert: how this install was started
+            sp(c).edit().putString("installHow", manual ? "started from the helper screen"
+                    : force ? "started by your \"update\" command" : "automatic (screen off)").commit();
             install(c, f, manual, info.versionName);
             String s = "Installing " + info.versionName + "…";
             setStatus(c, s);

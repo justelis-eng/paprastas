@@ -139,7 +139,9 @@ final class Alerts {
             public void run() {
                 if (claimUpdateAlert(c, cur)) {
                     Alerts.send(c, "updated to " + Updater.currentVersionName(c),
-                            "Paprastas updated itself to version " + Updater.currentVersionName(c) + ".", 3, "package", null, null);
+                            "Paprastas updated itself to version " + Updater.currentVersionName(c)
+                                    + (Updater.installHow(c).isEmpty() ? "." : " — " + Updater.installHow(c) + "."),
+                            3, "package", null, null);
                 }
             }
         }).start();

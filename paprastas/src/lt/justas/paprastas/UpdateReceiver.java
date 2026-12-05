@@ -34,7 +34,9 @@ public class UpdateReceiver extends BroadcastReceiver {
         } else if (status == PackageInstaller.STATUS_SUCCESS) {
             Updater.setStatus(c, "Updated to " + name + ".");
             if (Alerts.claimUpdateAlert(c, Updater.currentVersion(c))) {
-                alert(c, "updated to " + name, "Paprastas updated itself to version " + name + ".");
+                String how = Updater.installHow(c);
+                alert(c, "updated to " + name, "Paprastas updated itself to version " + name
+                        + (how.isEmpty() ? "." : " — " + how + "."));
             }
         } else {
             String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
