@@ -77,17 +77,18 @@ final class CallOverlay {
         int edge = Ui.dp(c, Math.max(16, Prefs.edgeDp));
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xF20B0E14);
+        float r = Ui.dp(c, 30);
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        col.setBackground(bg);
         if (ringing) {
             col.setPadding(edge, Ui.dp(c, 18), edge, edge);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(0xF20B0E14);
-            float r = Ui.dp(c, 30);
-            bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-            col.setBackground(bg);
         } else {
-            // During a call only the strip under True Phone's buttons (its own end-call button)
-            // is covered; Garsiakalbis, Nutildyti etc. above stay visible and usable.
-            col.setPadding(edge, 0, edge, Ui.dp(c, 8));
+            // During a call the panel covers True Phone's buttons (Sulaikyti, Nutildyti,
+            // Garsiakalbis, Klaviatūra, its end-call button): only Baigti is left to press.
+            // Height is set in the helper (Calls) to match True Phone's layout on this phone.
+            col.setPadding(edge, Ui.dp(c, 16), edge, Ui.dp(c, 8));
         }
 
         if (ringing) {
@@ -116,7 +117,7 @@ final class CallOverlay {
             al.topMargin = Ui.dp(c, 24);
             col.addView(answer, al);
         } else {
-            BigButton end = new BigButton(c).set(Icons.CALL_END, "Baigti", Ui.RED, Color.WHITE).sizes(56, 44).inline(true);
+            BigButton end = new BigButton(c).set(Icons.CALL_END, "Baigti", Ui.RED, Color.WHITE).sizes(80, 56);
             end.onTap(new BigButton.Action() {
                 @Override
                 public void run() {
@@ -125,7 +126,7 @@ final class CallOverlay {
                     telecom(c, "endCall");
                 }
             });
-            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(c, 100));
+            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(c, Math.max(80, Prefs.endBarDp - 24)));
             col.addView(end, el);
         }
 

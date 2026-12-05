@@ -300,6 +300,12 @@ public class AdminActivity extends Activity {
         check("Call volume to maximum when a call starts", Prefs.callMaxVolume, new Setter() {
             public void set(boolean v) { Prefs.callMaxVolume = v; }
         });
+        slider("Baigti panel height during a call (cover True Phone's buttons up to Sulaikyti)",
+                120, 500, 10, Prefs.endBarDp, new Fmt() {
+            public String f(int v) { return v + " dp"; }
+        }, new IntSetter() {
+            public void set(int v) { Prefs.endBarDp = v; }
+        });
         add(label("Needs 'Appear on top' (Apps & phone settings) and the Phone permission.", 13, false));
 
         // ---------------- touch
