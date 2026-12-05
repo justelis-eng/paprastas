@@ -17,7 +17,7 @@ import android.widget.TextView;
 /**
  * Big call buttons drawn on top of True Phone's call screen (True Phone stays the phone app):
  * while it rings  — who is calling, Atsiliepti / Atmesti;
- * during a call   — who you talk to, Tyliau / Garsiau, Baigti.
+ * during a call   — who you talk to, Baigti (and the call volume goes to maximum).
  * Driven by CallReceiver (phone state). Needs "Appear on top", READ_PHONE_STATE and ANSWER_PHONE_CALLS.
  */
 final class CallOverlay {
@@ -50,9 +50,12 @@ final class CallOverlay {
         if (TelephonyManager.EXTRA_STATE_IDLE.equals(state)) {
             hide(c);
             ringingNumber = null;
+            handler.removeCallbacksAndMessages(null);
+            maxVolumeFor = 0;
             return;
         }
         Prefs.load(c);
+        if (TelephonyManager.EXTRA_STATE_OFFHOOK.equals(state) && Prefs.callMaxVolume) maxVolumeSoon(c);
         if (!Prefs.callButtons || !Settings.canDrawOverlays(c)) return;
         if (number != null && number.isEmpty()) number = null;
         if (TelephonyManager.EXTRA_STATE_RINGING.equals(state)) {
@@ -120,18 +123,18 @@ final class CallOverlay {
             // Full-width buttons, one above the other: Atmesti, then the biggest one, Atsiliepti,
             // at the bottom where the thumb is.
             BigButton reject = new BigButton(c).set(Icons.CALL_END, "Atmesti", Ui.RED, Color.WHITE)
-                    .sizes(44, 32).inline(true);
+                    .sizes(40, 30).inline(true);
             reject.onTap(new BigButton.Action() {
                 @Override
                 public void run() {
                     telecom(c, "endCall");
                 }
             });
-            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 110));
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 90));
             rl.topMargin = gap;
             col.addView(reject, rl);
 
-            BigButton answer = new BigButton(c).set(Icons.CALL, "Atsiliepti", Ui.GREEN, Color.WHITE).sizes(72, 46);
+            BigButton answer = new BigButton(c).set(Icons.CALL, "Atsiliepti", Ui.GREEN, Color.WHITE).sizes(60, 36);
             answer.onTap(new BigButton.Action() {
                 @Override
                 public void run() {
@@ -139,39 +142,11 @@ final class CallOverlay {
                     telecom(c, "acceptRingingCall");
                 }
             });
-            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, Ui.dp(c, 210));
-            al.topMargin = Ui.dp(c, 28);
+            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, Ui.dp(c, 150));
+            al.topMargin = Ui.dp(c, 24);
             col.addView(answer, al);
         } else {
-            LinearLayout vol = new LinearLayout(c);
-            vol.setOrientation(LinearLayout.HORIZONTAL);
-            BigButton quieter = new BigButton(c).set(Icons.REMOVE, "Tyliau", 0xFF2E3647, Color.WHITE)
-                    .sizes(34, 26).inline(true);
-            quieter.onTap(new BigButton.Action() {
-                @Override
-                public void run() {
-                    volume(c, AudioManager.ADJUST_LOWER);
-                }
-            });
-            BigButton louder = new BigButton(c).set(Icons.ADD, "Garsiau", 0xFF2E3647, Color.WHITE)
-                    .sizes(34, 26).inline(true);
-            louder.onTap(new BigButton.Action() {
-                @Override
-                public void run() {
-                    volume(c, AudioManager.ADJUST_RAISE);
-                }
-            });
-            vol.addView(quieter, new LinearLayout.LayoutParams(0, -1, 1f));
-            LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(0, -1, 1f);
-            vp.leftMargin = Ui.dp(c, 12);
-            vol.addView(louder, vp);
-            LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 80));
-            vl.topMargin = gap;
-            col.addView(vol, vl);
-            BigButton.matchLabels(quieter, louder);
-
-            // Biggest button at the bottom
-            BigButton end = new BigButton(c).set(Icons.CALL_END, "Baigti", Ui.RED, Color.WHITE).sizes(80, 50);
+            BigButton end = new BigButton(c).set(Icons.CALL_END, "Baigti", Ui.RED, Color.WHITE).sizes(60, 40);
             end.onTap(new BigButton.Action() {
                 @Override
                 public void run() {
@@ -180,8 +155,8 @@ final class CallOverlay {
                     telecom(c, "endCall");
                 }
             });
-            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(c, 220));
-            el.topMargin = Ui.dp(c, 28); // room between Garsiau and Baigti
+            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(c, 150));
+            el.topMargin = gap;
             col.addView(end, el);
         }
 
@@ -222,11 +197,31 @@ final class CallOverlay {
         }
     }
 
-    private static void volume(Context c, int direction) {
-        try {
-            AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-            am.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, direction, AudioManager.FLAG_SHOW_UI);
-        } catch (Throwable ignored) {
+    private static final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static long maxVolumeFor;   // call (OFFHOOK time) the volume was raised for
+
+    /**
+     * Call volume to maximum. Set again a little later too: True Phone switches to the
+     * loudspeaker after the call starts, and the speaker has its own volume.
+     */
+    private static void maxVolumeSoon(final Context c) {
+        long now = SystemClock.elapsedRealtime();
+        if (now - maxVolumeFor < 10000) return; // same call (the state is often sent twice)
+        maxVolumeFor = now;
+        for (long delay : new long[]{0, 1500, 4000, 9000}) {
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+                        int max = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL);
+                        if (am.getStreamVolume(AudioManager.STREAM_VOICE_CALL) < max) {
+                            am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, max, 0);
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }, delay);
         }
     }
 }

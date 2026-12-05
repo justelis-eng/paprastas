@@ -24,6 +24,7 @@ final class Prefs {
     static int lowBatteryPct; // show "Įkraukite telefoną" at or below this (0 = off)
     static boolean confirmCalls;
     static boolean callButtons;   // big answer / end buttons over the call screen
+    static boolean callMaxVolume; // call volume to maximum when a call starts
     static boolean showWeather;
     static String wxPlace;    // "" = weather not set up
     static double wxLat, wxLon;
@@ -67,6 +68,7 @@ final class Prefs {
         lowBatteryPct = p.getInt("lowBatteryPct", 15);
         confirmCalls = p.getBoolean("confirmCalls", true);
         callButtons = p.getBoolean("callButtons", true);
+        callMaxVolume = p.getBoolean("callMaxVolume", true);
         showWeather = p.getBoolean("showWeather", true);
         wxPlace = p.getString("wxPlace", "");
         wxLat = p.getFloat("wxLat", 0f);
@@ -109,6 +111,7 @@ final class Prefs {
                 .putInt("lowBatteryPct", lowBatteryPct)
                 .putBoolean("confirmCalls", confirmCalls)
                 .putBoolean("callButtons", callButtons)
+                .putBoolean("callMaxVolume", callMaxVolume)
                 .putBoolean("showWeather", showWeather)
                 .putString("wxPlace", wxPlace == null ? "" : wxPlace)
                 .putFloat("wxLat", (float) wxLat)

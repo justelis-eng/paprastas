@@ -293,9 +293,12 @@ public class AdminActivity extends Activity {
         add(label("Big tiles at the top of the Skambinti screen, above Kontaktai / Skambučiai / Numeris.", 14, false));
         add(quickPeople.box);
         quickPeople.build();
-        check("Big buttons during calls: Atsiliepti / Atmesti while it rings, Garsiau / Tyliau and Baigti "
-                + "during a call. Drawn over True Phone's call screen.", Prefs.callButtons, new Setter() {
+        check("Big buttons during calls: Atsiliepti / Atmesti while it rings, Baigti during a call. "
+                + "Drawn over True Phone's call screen.", Prefs.callButtons, new Setter() {
             public void set(boolean v) { Prefs.callButtons = v; }
+        });
+        check("Call volume to maximum when a call starts", Prefs.callMaxVolume, new Setter() {
+            public void set(boolean v) { Prefs.callMaxVolume = v; }
         });
         add(label("Needs 'Appear on top' (Apps & phone settings) and the Phone permission.", 13, false));
 
