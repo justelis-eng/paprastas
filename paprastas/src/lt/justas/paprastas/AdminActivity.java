@@ -355,7 +355,7 @@ public class AdminActivity extends Activity {
             public void set(int v) { Prefs.edgeDp = v; }
         });
 
-        section(Icons.NOTIFICATIONS, Ui.RED, "Alerts to your phone (ntfy)", "Low battery, not used, phone silent, updates");
+        section(Icons.NOTIFICATIONS, Ui.RED, "Alerts to your phone (ntfy)", "Low battery, not used, phone silent, updates, remote commands");
         add(label("Install the free \"ntfy\" app on your own phone and subscribe to the topic below "
                 + "(server ntfy.sh). Anyone who knows the topic name can read the alerts, so keep it secret.", 14, false));
         if (Prefs.ntfyTopic == null || Prefs.ntfyTopic.trim().isEmpty()) {
@@ -434,6 +434,9 @@ public class AdminActivity extends Activity {
         });
         alertStatusLabel = label("", 13, false);
         add(alertStatusLabel);
+        add(label("Remote commands: in the ntfy app also subscribe to \"" + Remote.topic() + "\" and send "
+                + "\"update\" (install a new version now) or \"status\". The phone checks when her home screen "
+                + "opens and about every 15 minutes; the answer comes on the alert topic.", 13, false));
         updateAlertViews();
 
         section(Icons.SYSTEM_UPDATE, Ui.PURPLE, "Updates", "Version " + Updater.currentVersionName(this) + ", installs itself from GitHub");

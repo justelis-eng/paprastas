@@ -10,6 +10,7 @@ import android.content.Context;
 /** Hourly background work: alerts and update checks. Survives reboots. */
 public class AlertJob extends JobService {
     private static final int JOB_ID = 1;
+    private static final int CMD_JOB_ID = 2; // every 15 min: commands from ntfy (Remote)
 
     @Override
     public boolean onStartJob(final JobParameters params) {
@@ -19,7 +20,8 @@ public class AlertJob extends JobService {
                 try {
                     Prefs.load(getApplicationContext());
                     Volumes.maxAll(getApplicationContext());
-                    Alerts.runChecks(getApplicationContext());
+                    if (params.getJobId() == CMD_JOB_ID) Remote.poll(getApplicationContext());
+                    else Alerts.runChecks(getApplicationContext());
                 } catch (Throwable ignored) {
                 }
                 jobFinished(params, false);
@@ -35,13 +37,18 @@ public class AlertJob extends JobService {
 
     /** Schedules the hourly job once (no-op if already scheduled). */
     static void ensureScheduled(Context c) {
+        schedule(c, JOB_ID, 60);
+        schedule(c, CMD_JOB_ID, 15);
+    }
+
+    private static void schedule(Context c, int id, int minutes) {
         try {
             JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
             for (JobInfo j : js.getAllPendingJobs()) {
-                if (j.getId() == JOB_ID) return;
+                if (j.getId() == id) return;
             }
-            JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(c, AlertJob.class))
-                    .setPeriodic(60 * 60 * 1000L)
+            JobInfo job = new JobInfo.Builder(id, new ComponentName(c, AlertJob.class))
+                    .setPeriodic(minutes * 60 * 1000L)
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setPersisted(true)
                     .build();

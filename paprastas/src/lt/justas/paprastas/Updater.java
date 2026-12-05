@@ -120,6 +120,11 @@ final class Updater {
      * Returns a short status text.
      */
     static String checkAndInstall(Context c, boolean manual) {
+        return checkAndInstall(c, manual, false);
+    }
+
+    /** force = asked for remotely (ntfy "update"): install now even if the screen is on. */
+    static String checkAndInstall(Context c, boolean manual, boolean force) {
         sp(c).edit().putLong("lastCheck", System.currentTimeMillis()).apply();
         if (!configured()) return "No update source set.";
         try {
@@ -130,7 +135,7 @@ final class Updater {
                 setStatus(c, s);
                 return s;
             }
-            if (!manual && isScreenOn(c)) {
+            if (!manual && !force && isScreenOn(c)) {
                 // Never swap the app while she is using the phone: retry at the next check.
                 sp(c).edit().putLong("lastCheck", 0).apply();
                 String s = "Version " + info.versionName + " is ready; it will install when the screen is off.";

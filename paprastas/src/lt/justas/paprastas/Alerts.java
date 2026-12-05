@@ -52,7 +52,7 @@ final class Alerts {
         st(c).edit().putString("alertStatus", Ui.when(System.currentTimeMillis()) + ": " + s).apply();
     }
 
-    private static String server() {
+    static String server() {
         String s = Prefs.ntfyServer == null || Prefs.ntfyServer.trim().isEmpty() ? "https://ntfy.sh" : Prefs.ntfyServer.trim();
         while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
         return s;
