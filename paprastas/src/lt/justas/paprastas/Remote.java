@@ -16,7 +16,7 @@ import java.net.URL;
 import java.net.URLEncoder;
 
 /**
- * Commands from the helper's phone through ntfy: publish to the topic "<alert topic>-cmd".
+ * Commands from the helper's phone through ntfy: just type them in the alert topic (or "<alert topic>-cmd").
  *   update  — check GitHub now and install a newer version right away (even if the screen is on)
  *   status  — reply with version, battery, permissions and update state
  * Replies arrive on the normal alert topic. Checked when Home opens and every 15 minutes.
@@ -45,23 +45,34 @@ final class Remote {
         }).start();
     }
 
-    /** Background thread only. */
+    /**
+     * Background thread only. Reads commands from the alert topic itself (only messages without a
+     * title: everything the phone posts there, forwarded texts included, has a title) and from
+     * the separate "<topic>-cmd" topic (any message).
+     */
     static synchronized void poll(Context c) {
         Prefs.load(c);
-        String topic = topic();
-        if (topic.isEmpty()) return;
+        String alert = Prefs.ntfyTopic == null ? "" : Prefs.ntfyTopic.trim();
+        if (alert.isEmpty()) return;
         SharedPreferences sp = c.getSharedPreferences("remote", Context.MODE_PRIVATE);
-        String since = sp.getString("since2", null);
+        String a = pollTopic(c, sp, alert, "sinceAlert", true);
+        String b = pollTopic(c, sp, topic(), "since2", false);
+        sp.edit().putString("lastPoll", Ui.when(System.currentTimeMillis()) + " — alert topic " + a
+                + ", -cmd topic " + b).apply();
+    }
+
+    private static String pollTopic(Context c, SharedPreferences sp, String topic, String key, boolean untitledOnly) {
+        String since = sp.getString(key, null);
         if (since == null) {
             // First time: commands sent since this version was installed (and 10 min before),
-            // so a command sent right after updating is not skipped.
+            // so a command sent right after updating is not skipped, but old ones are not replayed.
             long from = System.currentTimeMillis();
             try {
                 from = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
             } catch (Throwable ignored) {
             }
             since = String.valueOf(from / 1000L - 600);
-            sp.edit().putString("since2", since).apply();
+            sp.edit().putString(key, since).apply();
         }
         HttpURLConnection con = null;
         try {
@@ -72,20 +83,25 @@ final class Remote {
             con.setReadTimeout(15000);
             BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
             String line;
+            int cmds = 0;
             while ((line = r.readLine()) != null) {
                 if (line.trim().isEmpty()) continue;
                 JSONObject o = new JSONObject(line);
                 if (!"message".equals(o.optString("event"))) continue;
+                String id = o.optString("id", since);
                 // remember first: an update restarts the app and must not run twice
+                sp.edit().putString(key, id).commit();
+                if (untitledOnly && !o.optString("title", "").isEmpty()) continue; // the phone's own posts
                 String raw = o.optString("message", "").trim();
-                sp.edit().putString("since2", o.optString("id", since))
-                        .putString("lastCmd", Ui.when(System.currentTimeMillis()) + " \"" + raw + "\"").commit();
+                if (raw.isEmpty()) continue;
+                cmds++;
+                sp.edit().putString("lastCmd", Ui.when(System.currentTimeMillis()) + " \"" + raw + "\"").commit();
                 handle(c, raw);
             }
             r.close();
-            sp.edit().putString("lastPoll", Ui.when(System.currentTimeMillis()) + " OK").apply();
+            return "OK (" + cmds + " command" + (cmds == 1 ? "" : "s") + ")";
         } catch (Throwable t) {
-            sp.edit().putString("lastPoll", Ui.when(System.currentTimeMillis()) + " failed: " + t).apply();
+            return "failed: " + t;
         } finally {
             if (con != null) con.disconnect();
         }

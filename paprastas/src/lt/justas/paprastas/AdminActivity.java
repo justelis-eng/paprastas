@@ -437,11 +437,30 @@ public class AdminActivity extends Activity {
         check("Forward her incoming texts to your phone (ntfy)", Prefs.forwardSms, new Setter() {
             public void set(boolean v) { Prefs.forwardSms = v; }
         });
-        add(label("Remote commands: in the ntfy app also subscribe to \"" + Remote.topic() + "\" and send "
-                + "\"update\" (install a new version now), \"status\", or \"sms <number> <text>\" to send a text "
-                + "from her phone. The phone checks when her home screen opens and about every 15 minutes; "
-                + "the answer comes on the alert topic.", 13, false));
-        add(label(Remote.info(this), 13, false));
+        add(label("Remote commands: type them in the same ntfy topic as the alerts: \"update\" (install a "
+                + "new version now), \"status\", or \"sms <number> <text>\" to send a text from her phone. "
+                + "The phone checks when her home screen opens and about every 15 minutes; it answers in the same topic.",
+                13, false));
+        final TextView remoteInfo = label(Remote.info(this), 13, false);
+        add(remoteInfo);
+        button("Check for commands now", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                remoteInfo.setText("Checking…");
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        Remote.poll(getApplicationContext());
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                remoteInfo.setText(Remote.info(AdminActivity.this));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
         updateAlertViews();
 
         section(Icons.SYSTEM_UPDATE, Ui.PURPLE, "Updates", "Version " + Updater.currentVersionName(this) + ", installs itself from GitHub");
