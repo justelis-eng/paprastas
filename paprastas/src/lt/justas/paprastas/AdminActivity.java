@@ -58,6 +58,7 @@ public class AdminActivity extends Activity {
     private TextView footer, wallpaperLabel;
     private android.widget.ImageView wallpaperPreview;
     private LinearLayout appsBox;
+    private View allAppsButton;
     private TextView permStatus;
     private Button callAppButton;
     private Button smsAppButton;
@@ -126,9 +127,28 @@ public class AdminActivity extends Activity {
                 scroll.scrollTo(0, 0);
             }
         });
+        // Enter / Go opens the first app found
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+        search.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int action, android.view.KeyEvent e) {
+                for (int i = 0; appsBox != null && i < appsBox.getChildCount(); i++) {
+                    View a = appsBox.getChildAt(i);
+                    if (a.getVisibility() == View.VISIBLE) {
+                        a.performClick();
+                        return true;
+                    }
+                }
+                return false;
+            }
+        });
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
         sp.setMargins(dp(14), dp(12), dp(14), dp(6));
         outer.addView(search, sp);
+        // Ready to type an app name as soon as the helper opens
+        search.requestFocus();
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
         scroll = new ScrollView(this);
         body = new LinearLayout(this);
@@ -192,7 +212,7 @@ public class AdminActivity extends Activity {
                 }
             }
         });
-        button("All apps…", new View.OnClickListener() {
+        allAppsButton = button("All apps…", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 toggleApps();
@@ -778,14 +798,22 @@ public class AdminActivity extends Activity {
     /** Inside the open "All apps" list, show only matching app names. */
     private void filterApps() {
         if (appsBox == null) return;
+        // While searching, found apps come first in their card; otherwise under "All apps…"
+        LinearLayout parent = (LinearLayout) appsBox.getParent();
+        int at = parent.indexOfChild(appsBox);
+        boolean first = !query.isEmpty();
+        if (first ? at != 0 : at != parent.indexOfChild(allAppsButton) + 1) {
+            parent.removeView(appsBox);
+            parent.addView(appsBox, first ? 0 : parent.indexOfChild(allAppsButton) + 1);
+        }
         if (query.isEmpty() && appsFilledBySearch) {
             appsBox.removeAllViews();
             appsFilledBySearch = false;
             return;
         }
         if (appsBox.getChildCount() == 0) {
-            if (query.length() < 2) return;
-            fillApps(); // searching also finds apps by name
+            if (query.isEmpty()) return;
+            fillApps(); // searching also finds apps by name, from the first letter
             appsFilledBySearch = true;
         }
         boolean any = false;
@@ -1194,6 +1222,7 @@ public class AdminActivity extends Activity {
                 @Override
                 public void onClick(View v) {
                     Ui.start(AdminActivity.this, launchIntent(ri));
+                    if (search.length() > 0) search.setText(""); // fresh list when coming back
                 }
             });
             appsBox.addView(b);
