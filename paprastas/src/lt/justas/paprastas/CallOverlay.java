@@ -72,7 +72,9 @@ final class CallOverlay {
     }
 
     private static void show(final Context c, boolean ringing, String number) {
-        String key = (ringing ? "ring|" : "call|") + (number == null ? "" : number);
+        // Only the kind of panel matters: the phone sends the state twice (without and with the
+        // number), and rebuilding the panel the second time could swallow her first tap.
+        String key = ringing ? "ring" : "call";
         if (panel != null && key.equals(shown)) return;
         hide(c);
 
@@ -165,13 +167,44 @@ final class CallOverlay {
         shown = null;
     }
 
-    /** TelecomManager.acceptRingingCall() / endCall() (API 26 / 28, called by name). */
-    private static void telecom(Context c, String method) {
+    /**
+     * TelecomManager.acceptRingingCall() / endCall() (API 26 / 28, called by name).
+     * If the phone ignored it (endCall says false, or it is still ringing after answering),
+     * try again shortly, so one tap is always enough.
+     */
+    private static void telecom(final Context c, final String method) {
+        telecom(c, method, 2);
+    }
+
+    private static void telecom(final Context c, final String method, final int retries) {
+        boolean done;
         try {
             Object tm = c.getSystemService(Context.TELECOM_SERVICE);
-            tm.getClass().getMethod(method).invoke(tm);
+            Object r = tm.getClass().getMethod(method).invoke(tm);
+            done = !(r instanceof Boolean) || (Boolean) r;
         } catch (Throwable t) {
             android.widget.Toast.makeText(c, "Nepavyko. Paprašykite pagalbos.", android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (retries <= 0) return;
+        final boolean answering = "acceptRingingCall".equals(method);
+        if (!done || answering) {
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (answering && !stillRinging(c)) return; // answered: nothing to repeat
+                    telecom(c, method, retries - 1);
+                }
+            }, 600);
+        }
+    }
+
+    private static boolean stillRinging(Context c) {
+        try {
+            TelephonyManager t = (TelephonyManager) c.getSystemService(Context.TELEPHONY_SERVICE);
+            return t.getCallState() == TelephonyManager.CALL_STATE_RINGING;
+        } catch (Throwable e) {
+            return false;
         }
     }
 
