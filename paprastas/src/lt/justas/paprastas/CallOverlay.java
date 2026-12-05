@@ -28,6 +28,7 @@ final class CallOverlay {
     private static String ringingNumber;  // the call that rang, so its name stays during the call
     private static String dialedNumber;   // set when Paprastas starts a call
     private static long dialedAt;
+    private static long answeredAt;       // when Atsiliepti was tapped
 
     private CallOverlay() {}
 
@@ -116,30 +117,31 @@ final class CallOverlay {
         col.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
         if (ringing) {
-            LinearLayout row = new LinearLayout(c);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            BigButton answer = new BigButton(c).set(Icons.CALL, "Atsiliepti", Ui.GREEN, Color.WHITE).sizes(56, 28);
-            answer.onTap(new BigButton.Action() {
-                @Override
-                public void run() {
-                    telecom(c, "acceptRingingCall");
-                }
-            });
-            BigButton reject = new BigButton(c).set(Icons.CALL_END, "Atmesti", Ui.RED, Color.WHITE).sizes(56, 28);
+            // Full-width buttons, one above the other: Atmesti, then the biggest one, Atsiliepti,
+            // at the bottom where the thumb is.
+            BigButton reject = new BigButton(c).set(Icons.CALL_END, "Atmesti", Ui.RED, Color.WHITE)
+                    .sizes(44, 32).inline(true);
             reject.onTap(new BigButton.Action() {
                 @Override
                 public void run() {
                     telecom(c, "endCall");
                 }
             });
-            row.addView(answer, new LinearLayout.LayoutParams(0, -1, 1f));
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -1, 1f);
-            rp.leftMargin = Ui.dp(c, 18);
-            row.addView(reject, rp);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(c, 170));
-            lp.topMargin = gap;
-            col.addView(row, lp);
-            BigButton.matchLabels(answer, reject);
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 110));
+            rl.topMargin = gap;
+            col.addView(reject, rl);
+
+            BigButton answer = new BigButton(c).set(Icons.CALL, "Atsiliepti", Ui.GREEN, Color.WHITE).sizes(72, 46);
+            answer.onTap(new BigButton.Action() {
+                @Override
+                public void run() {
+                    answeredAt = SystemClock.elapsedRealtime();
+                    telecom(c, "acceptRingingCall");
+                }
+            });
+            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, Ui.dp(c, 210));
+            al.topMargin = Ui.dp(c, 28);
+            col.addView(answer, al);
         } else {
             LinearLayout vol = new LinearLayout(c);
             vol.setOrientation(LinearLayout.HORIZONTAL);
@@ -163,21 +165,23 @@ final class CallOverlay {
             LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(0, -1, 1f);
             vp.leftMargin = Ui.dp(c, 12);
             vol.addView(louder, vp);
-            LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 72));
+            LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 80));
             vl.topMargin = gap;
             col.addView(vol, vl);
             BigButton.matchLabels(quieter, louder);
 
-            BigButton end = new BigButton(c).set(Icons.CALL_END, "Baigti", Ui.RED, Color.WHITE)
-                    .sizes(56, 34).inline(true);
+            // Biggest button at the bottom
+            BigButton end = new BigButton(c).set(Icons.CALL_END, "Baigti", Ui.RED, Color.WHITE).sizes(80, 50);
             end.onTap(new BigButton.Action() {
                 @Override
                 public void run() {
+                    // Baigti sits where Atsiliepti was: a second tap meant for Atsiliepti must not hang up
+                    if (SystemClock.elapsedRealtime() - answeredAt < 2000) return;
                     telecom(c, "endCall");
                 }
             });
-            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(c, 130));
-            el.topMargin = Ui.dp(c, 22); // extra room so "Garsiau" is not hit instead
+            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(c, 220));
+            el.topMargin = Ui.dp(c, 28); // room between Garsiau and Baigti
             col.addView(end, el);
         }
 
