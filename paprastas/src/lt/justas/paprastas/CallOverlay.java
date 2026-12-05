@@ -77,12 +77,18 @@ final class CallOverlay {
         int edge = Ui.dp(c, Math.max(16, Prefs.edgeDp));
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(edge, Ui.dp(c, 18), edge, edge);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF20B0E14);
-        float r = Ui.dp(c, 30);
-        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        col.setBackground(bg);
+        if (ringing) {
+            col.setPadding(edge, Ui.dp(c, 18), edge, edge);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0xF20B0E14);
+            float r = Ui.dp(c, 30);
+            bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+            col.setBackground(bg);
+        } else {
+            // During a call only the strip under True Phone's buttons (its own end-call button)
+            // is covered; Garsiakalbis, Nutildyti etc. above stay visible and usable.
+            col.setPadding(edge, Ui.dp(c, 8), edge, Ui.dp(c, 8));
+        }
 
         if (ringing) {
             // Full-width buttons, one above the other: Atmesti, then the biggest one, Atsiliepti,
@@ -110,7 +116,7 @@ final class CallOverlay {
             al.topMargin = Ui.dp(c, 24);
             col.addView(answer, al);
         } else {
-            BigButton end = new BigButton(c).set(Icons.CALL_END, "Baigti", Ui.RED, Color.WHITE).sizes(60, 40);
+            BigButton end = new BigButton(c).set(Icons.CALL_END, "Baigti", Ui.RED, Color.WHITE).sizes(56, 44).inline(true);
             end.onTap(new BigButton.Action() {
                 @Override
                 public void run() {
@@ -119,7 +125,7 @@ final class CallOverlay {
                     telecom(c, "endCall");
                 }
             });
-            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(c, 150));
+            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(c, 120));
             col.addView(end, el);
         }
 
