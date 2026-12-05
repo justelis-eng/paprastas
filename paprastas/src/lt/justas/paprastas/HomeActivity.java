@@ -250,6 +250,7 @@ public class HomeActivity extends Activity {
             return;
         }
         Ui.immersive(this);
+        grantCallButtonPermissions();
         int edge = Ui.dp(this, Prefs.edgeDp);
         // Dead zone only around the tiles; the header can use the full width.
         column.setPadding(0, Ui.dp(this, 22), 0, 0);
@@ -587,6 +588,23 @@ public class HomeActivity extends Activity {
         battery.setTextColor(warn ? (Theme.dark || onWallpaper ? 0xFFFF6B6B : Ui.RED) : headText);
         boolean low = Prefs.lowBatteryPct > 0 && pct <= Prefs.lowBatteryPct && !charging;
         chargeBanner.setVisibility(low ? View.VISIBLE : View.GONE);
+    }
+
+    private static boolean askedCallPerms;
+
+    /**
+     * The big call buttons need READ_PHONE_STATE and ANSWER_PHONE_CALLS. They are in the same group
+     * as CALL_PHONE, so once that is allowed Android grants them without showing anything.
+     * Never asks otherwise: no pop-ups on her screens.
+     */
+    private void grantCallButtonPermissions() {
+        if (askedCallPerms || !Prefs.callButtons || !Ui.has(this, Manifest.permission.CALL_PHONE)) return;
+        List<String> need = new ArrayList<String>();
+        if (!Ui.has(this, Manifest.permission.READ_PHONE_STATE)) need.add(Manifest.permission.READ_PHONE_STATE);
+        if (!Ui.has(this, "android.permission.ANSWER_PHONE_CALLS")) need.add("android.permission.ANSWER_PHONE_CALLS");
+        if (need.isEmpty()) return;
+        askedCallPerms = true;
+        requestPermissions(need.toArray(new String[0]), 41);
     }
 
     private String lookKey() {

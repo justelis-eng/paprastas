@@ -23,6 +23,7 @@ final class Prefs {
     static int textScale;     // tile text size, percent
     static int lowBatteryPct; // show "Įkraukite telefoną" at or below this (0 = off)
     static boolean confirmCalls;
+    static boolean callButtons;   // big answer / end buttons over the call screen
     static boolean showWeather;
     static String wxPlace;    // "" = weather not set up
     static double wxLat, wxLon;
@@ -65,6 +66,7 @@ final class Prefs {
         textScale = p.getInt("textScale", 100);
         lowBatteryPct = p.getInt("lowBatteryPct", 15);
         confirmCalls = p.getBoolean("confirmCalls", true);
+        callButtons = p.getBoolean("callButtons", true);
         showWeather = p.getBoolean("showWeather", true);
         wxPlace = p.getString("wxPlace", "");
         wxLat = p.getFloat("wxLat", 0f);
@@ -106,6 +108,7 @@ final class Prefs {
                 .putInt("textScale", textScale)
                 .putInt("lowBatteryPct", lowBatteryPct)
                 .putBoolean("confirmCalls", confirmCalls)
+                .putBoolean("callButtons", callButtons)
                 .putBoolean("showWeather", showWeather)
                 .putString("wxPlace", wxPlace == null ? "" : wxPlace)
                 .putFloat("wxLat", (float) wxLat)

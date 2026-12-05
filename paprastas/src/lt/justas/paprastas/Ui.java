@@ -244,6 +244,7 @@ final class Ui {
 
     static void call(Activity a, String number) {
         Uri u = Uri.fromParts("tel", number, null);
+        CallOverlay.noteDialed(number);
         if (a.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
             if (start(a, new Intent(Intent.ACTION_CALL, u))) return;
         }

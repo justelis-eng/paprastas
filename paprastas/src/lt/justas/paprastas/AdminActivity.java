@@ -289,10 +289,15 @@ public class AdminActivity extends Activity {
         add(homePeople.box);
         homePeople.build();
 
-        section(Icons.CALL, Ui.INDIGO, "Skambinti: quick call", "Up to " + Prefs.MAX_QUICK + " tiles on the call screen");
+        section(Icons.CALL, Ui.INDIGO, "Calls", "Quick-call tiles, big answer / end buttons");
         add(label("Big tiles at the top of the Skambinti screen, above Kontaktai / Skambučiai / Numeris.", 14, false));
         add(quickPeople.box);
         quickPeople.build();
+        check("Big buttons during calls: Atsiliepti / Atmesti while it rings, Garsiau / Tyliau and Baigti "
+                + "during a call. Drawn over True Phone's call screen.", Prefs.callButtons, new Setter() {
+            public void set(boolean v) { Prefs.callButtons = v; }
+        });
+        add(label("Needs 'Appear on top' (Apps & phone settings) and the Phone permission.", 13, false));
 
         // ---------------- touch
         section(Icons.TOUCH_APP, Ui.ORANGE, "Touch filtering", "Long touches, double taps, edge dead zone");
@@ -421,7 +426,7 @@ public class AdminActivity extends Activity {
                 if (!Ui.start(AdminActivity.this, i)) Ui.start(AdminActivity.this, new Intent(Settings.ACTION_SETTINGS));
             }
         });
-        button("Allow Paprastas to reopen itself after updates (one-time)", new View.OnClickListener() {
+        button("Allow 'Appear on top' (call buttons, reopening after updates)", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -1225,7 +1230,8 @@ public class AdminActivity extends Activity {
     private void requestAllPermissions() {
         requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.CALL_PHONE,
                 Manifest.permission.READ_CONTACTS, photosPermission(), Manifest.permission.READ_CALL_LOG,
-                Manifest.permission.READ_SMS}, REQ_PERMS);
+                Manifest.permission.READ_SMS, Manifest.permission.READ_PHONE_STATE,
+                "android.permission.ANSWER_PHONE_CALLS"}, REQ_PERMS);
     }
 
     @Override
@@ -1248,6 +1254,7 @@ public class AdminActivity extends Activity {
                 + "   photos " + mark(photosPermission())
                 + "\ncall history " + mark(Manifest.permission.READ_CALL_LOG)
                 + (Ui.smsReaderAvailable(this) ? "   SMS " + mark(Manifest.permission.READ_SMS) : "")
+                + "\ncall buttons " + (CallOverlay.permitted(this) ? "✓" : "✗ (Phone permission + Appear on top)")
                 + "\nTap the button below, then Permissions, and allow each one. If one is greyed out "
                 + "(Call logs / SMS): go back, tap ⋮ (top right) → Allow restricted settings, then try again. "
                 + "Her screens never show permission pop-ups; they just say 'Trūksta leidimo'.");
