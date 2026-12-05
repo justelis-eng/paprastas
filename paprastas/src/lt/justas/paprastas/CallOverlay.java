@@ -87,7 +87,7 @@ final class CallOverlay {
         } else {
             // During a call only the strip under True Phone's buttons (its own end-call button)
             // is covered; Garsiakalbis, Nutildyti etc. above stay visible and usable.
-            col.setPadding(edge, Ui.dp(c, 8), edge, Ui.dp(c, 8));
+            col.setPadding(edge, 0, edge, Ui.dp(c, 8));
         }
 
         if (ringing) {
@@ -125,7 +125,7 @@ final class CallOverlay {
                     telecom(c, "endCall");
                 }
             });
-            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(c, 120));
+            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(c, 100));
             col.addView(end, el);
         }
 
