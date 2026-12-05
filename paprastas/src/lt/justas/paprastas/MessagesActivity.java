@@ -41,6 +41,7 @@ public class MessagesActivity extends Activity {
 
     private TextView sender, meta, body, message;
     private FrameLayout bodyBox;
+    private android.widget.ScrollView bodyScroll;
     private BigButton newer, older, callBack;
 
     @Override
@@ -61,7 +62,9 @@ public class MessagesActivity extends Activity {
         sender.setSingleLine(true);
         sender.setEllipsize(TextUtils.TruncateAt.END);
         col.addView(sender, new LinearLayout.LayoutParams(-1, -2));
-        meta = Ui.text(this, "", 19, Theme.text2, false);
+        // one line always, so the message box below never changes height
+        meta = new FitText(this, 19, 12, Theme.text2, false);
+        meta.setGravity(android.view.Gravity.CENTER);
         col.addView(meta, new LinearLayout.LayoutParams(-1, -2));
 
         bodyBox = new FrameLayout(this);
@@ -77,7 +80,24 @@ public class MessagesActivity extends Activity {
         body.setGravity(Gravity.TOP | Gravity.START);
         body.setIncludeFontPadding(false);
         body.setLineSpacing(0, 1.1f);
-        bodyBox.addView(body, new FrameLayout.LayoutParams(-1, -1));
+        // Text is sized to fit the box (fitBody); scrolling is only a last resort for very long ones
+        bodyScroll = new android.widget.ScrollView(this);
+        bodyScroll.setVerticalScrollBarEnabled(true);
+        bodyScroll.addView(body, new FrameLayout.LayoutParams(-1, -2));
+        bodyBox.addView(bodyScroll, new FrameLayout.LayoutParams(-1, -1));
+        bodyBox.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (r - l != or - ol || b - t != ob - ot) {
+                    v.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            fitBody();
+                        }
+                    });
+                }
+            }
+        });
         message = Ui.text(this, "", 28, Theme.text, true);
         message.setVisibility(View.GONE);
         bodyBox.addView(message, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
@@ -222,9 +242,9 @@ public class MessagesActivity extends Activity {
         Msg m = msgs.get(index);
         String[] lk = Ui.isPhoneNumber(m.address) ? Ui.lookup(this, m.address) : new String[]{null, null};
         sender.setText(lk[0] != null ? lk[0] : (m.address == null ? "" : m.address));
-        String info = Ui.when(m.date) + "   ·   " + (index + 1) + " iš " + msgs.size();
+        String info = Ui.when(m.date) + "  ·  " + (index + 1) + " iš " + msgs.size();
         if (m.isNew) {
-            meta.setText(Icons.styled(this, Icons.NOTIFICATIONS + " NAUJA   ·   " + info));
+            meta.setText(Icons.styled(this, Icons.NOTIFICATIONS + " NAUJA  ·  " + info));
             meta.setTextColor(Theme.dark ? Ui.YELLOW : Ui.ORANGE);
         } else {
             meta.setText(info);
@@ -237,31 +257,30 @@ public class MessagesActivity extends Activity {
         callBack.setEnabled(Ui.isPhoneNumber(m.address));
     }
 
-    /** Biggest text size (34 → 16) at which the whole message fits without scrolling. */
+    /** Biggest text size (34 → 14) at which the whole message fits without scrolling. */
     private void fitBody() {
         final int w = bodyBox.getWidth() - bodyBox.getPaddingLeft() - bodyBox.getPaddingRight();
         final int h = bodyBox.getHeight() - bodyBox.getPaddingTop() - bodyBox.getPaddingBottom();
-        if (w <= 0 || h <= 0) {
-            bodyBox.post(new Runnable() {
-                @Override
-                public void run() {
-                    if (bodyBox.getWidth() > 0) fitBody();
-                }
-            });
-            return;
-        }
+        if (w <= 0 || h <= 0) return; // the layout listener calls again once the box has a size
         float d = getResources().getDisplayMetrics().density;
         float scale = Prefs.textScale / 100f;
         TextPaint tp = new TextPaint(body.getPaint());
         CharSequence text = body.getText();
         float size = 34 * scale;
-        while (size > 16) {
+        while (size > 14) {
             tp.setTextSize(size * d);
-            StaticLayout sl = new StaticLayout(text, tp, w, Layout.Alignment.ALIGN_NORMAL, 1.1f, 0f, false);
-            if (sl.getHeight() <= h) break;
-            size -= 2;
+            // same line breaking as the TextView itself, and a little spare room
+            StaticLayout sl = StaticLayout.Builder.obtain(text, 0, text.length(), tp, w)
+                    .setLineSpacing(0f, 1.1f)
+                    .setIncludePad(false)
+                    .setBreakStrategy(body.getBreakStrategy())
+                    .setHyphenationFrequency(body.getHyphenationFrequency())
+                    .build();
+            if (sl.getHeight() <= h * 0.96f) break;
+            size -= 1;
         }
-        body.setTextSize(TypedValue.COMPLEX_UNIT_DIP, Math.max(size, 16));
+        body.setTextSize(TypedValue.COMPLEX_UNIT_DIP, Math.max(size, 14));
+        bodyScroll.scrollTo(0, 0);
     }
 
     private void showMessage(String s) {
