@@ -12,12 +12,12 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 /**
  * Big call buttons drawn on top of True Phone's call screen (True Phone stays the phone app):
- * while it rings  — who is calling, Atsiliepti / Atmesti;
- * during a call   — who you talk to, Baigti (and the call volume goes to maximum).
+ * while it rings  — Atsiliepti / Atmesti;
+ * during a call   — Baigti (and the call volume goes to maximum).
+ * True Phone's own screen above still shows who is calling.
  * Driven by CallReceiver (phone state). Needs "Appear on top", READ_PHONE_STATE and ANSWER_PHONE_CALLS.
  */
 final class CallOverlay {
@@ -74,16 +74,7 @@ final class CallOverlay {
         if (panel != null && key.equals(shown)) return;
         hide(c);
 
-        String who = null;
-        String photo = null;
-        if (number != null) {
-            String[] lk = Ui.lookup(c, number);
-            who = lk[0] != null ? lk[0] : number;
-            photo = lk[1];
-        }
-
         int edge = Ui.dp(c, Math.max(16, Prefs.edgeDp));
-        int gap = Ui.dp(c, 14);
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(edge, Ui.dp(c, 18), edge, edge);
@@ -92,32 +83,6 @@ final class CallOverlay {
         float r = Ui.dp(c, 30);
         bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         col.setBackground(bg);
-
-        // Who
-        LinearLayout head = new LinearLayout(c);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        if (who != null) {
-            int size = Ui.dp(c, 56);
-            android.widget.ImageView iv = new android.widget.ImageView(c);
-            iv.setImageBitmap(Ui.avatar(c, Ui.contactPhoto(c, photo), who, size));
-            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(size, size);
-            ip.rightMargin = Ui.dp(c, 14);
-            head.addView(iv, ip);
-        }
-        LinearLayout texts = new LinearLayout(c);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        TextView what = Ui.text(c, ringing ? "Skambina" : "Pokalbis", 20, 0xFFAAB3C2, false);
-        what.setGravity(Gravity.START);
-        texts.addView(what);
-        if (who != null) {
-            FitText name = new FitText(c, 32, 18, Color.WHITE, true);
-            name.setGravity(Gravity.START);
-            name.setText(who);
-            texts.addView(name);
-        }
-        head.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
-        col.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
         if (ringing) {
             // Full-width buttons, one above the other: Atmesti, then the biggest one, Atsiliepti,
@@ -131,7 +96,6 @@ final class CallOverlay {
                 }
             });
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 90));
-            rl.topMargin = gap;
             col.addView(reject, rl);
 
             BigButton answer = new BigButton(c).set(Icons.CALL, "Atsiliepti", Ui.GREEN, Color.WHITE).sizes(60, 36);
@@ -156,7 +120,6 @@ final class CallOverlay {
                 }
             });
             LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(c, 150));
-            el.topMargin = gap;
             col.addView(end, el);
         }
 
