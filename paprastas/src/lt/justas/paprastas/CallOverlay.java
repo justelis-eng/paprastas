@@ -117,7 +117,7 @@ final class CallOverlay {
             al.topMargin = Ui.dp(c, 24);
             col.addView(answer, al);
         } else {
-            BigButton end = new BigButton(c).set(Icons.CALL_END, "Baigti", Ui.RED, Color.WHITE).sizes(80, 56);
+            BigButton end = new BigButton(c).set(Icons.CALL_END, "Baigti", Ui.RED, Color.WHITE).sizes(100, 60);
             end.onTap(new BigButton.Action() {
                 @Override
                 public void run() {
@@ -126,7 +126,7 @@ final class CallOverlay {
                     telecom(c, "endCall");
                 }
             });
-            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, Ui.dp(c, Math.max(80, Prefs.endBarDp - 24)));
+            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, 0, 1f); // fills the panel
             col.addView(end, el);
         }
 
@@ -137,6 +137,12 @@ final class CallOverlay {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         wp.gravity = Gravity.BOTTOM;
+        if (!ringing) {
+            // About half the screen: from the bottom up to the caller's photo (helper > Calls)
+            android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+            ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(dm);
+            wp.height = Math.max(Ui.dp(c, 120), dm.heightPixels * Math.max(10, Math.min(80, Prefs.endBarPct)) / 100);
+        }
         try {
             ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).addView(col, wp);
             panel = col;

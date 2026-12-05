@@ -146,9 +146,8 @@ public class RecentsActivity extends ListScreen {
                     }
                 };
             }
-            Item it = new Item(icon, g.label, what + " · " + Ui.when(g.date), color, action);
-            it.photo = g.photo;
-            out.add(it);
+            // the circle shows the call type (missed / received / made), not the contact photo
+            out.add(new Item(icon, g.label, what + " · " + Ui.when(g.date), color, action));
         }
         return out;
     }
