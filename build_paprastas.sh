@@ -8,7 +8,7 @@ OUT=../Paprastas.apk
 rm -rf build && mkdir -p build/gen build/obj
 MANIFEST=AndroidManifest.xml
 if [ "${NOSMS:-0}" = "1" ]; then
-    grep -v 'android.permission.READ_SMS' AndroidManifest.xml > build/AndroidManifest.xml
+    grep -Ev 'android.permission.(READ_SMS|SEND_SMS|RECEIVE_SMS)' AndroidManifest.xml > build/AndroidManifest.xml
     MANIFEST=build/AndroidManifest.xml
     OUT=../Paprastas_be_SMS.apk
 fi

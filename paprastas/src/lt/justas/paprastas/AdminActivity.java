@@ -434,9 +434,13 @@ public class AdminActivity extends Activity {
         });
         alertStatusLabel = label("", 13, false);
         add(alertStatusLabel);
+        check("Forward her incoming texts to your phone (ntfy)", Prefs.forwardSms, new Setter() {
+            public void set(boolean v) { Prefs.forwardSms = v; }
+        });
         add(label("Remote commands: in the ntfy app also subscribe to \"" + Remote.topic() + "\" and send "
-                + "\"update\" (install a new version now) or \"status\". The phone checks when her home screen "
-                + "opens and about every 15 minutes; the answer comes on the alert topic.", 13, false));
+                + "\"update\" (install a new version now), \"status\", or \"sms <number> <text>\" to send a text "
+                + "from her phone. The phone checks when her home screen opens and about every 15 minutes; "
+                + "the answer comes on the alert topic.", 13, false));
         add(label(Remote.info(this), 13, false));
         updateAlertViews();
 
@@ -1279,8 +1283,8 @@ public class AdminActivity extends Activity {
     private void requestAllPermissions() {
         requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.CALL_PHONE,
                 Manifest.permission.READ_CONTACTS, photosPermission(), Manifest.permission.READ_CALL_LOG,
-                Manifest.permission.READ_SMS, Manifest.permission.READ_PHONE_STATE,
-                "android.permission.ANSWER_PHONE_CALLS"}, REQ_PERMS);
+                Manifest.permission.READ_SMS, "android.permission.SEND_SMS", "android.permission.RECEIVE_SMS",
+                Manifest.permission.READ_PHONE_STATE, "android.permission.ANSWER_PHONE_CALLS"}, REQ_PERMS);
     }
 
     @Override

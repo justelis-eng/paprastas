@@ -26,6 +26,7 @@ final class Prefs {
     static boolean callButtons;   // big answer / end buttons over the call screen
     static boolean callMaxVolume; // call volume to maximum when a call starts
     static boolean maxVolume;     // every sound always at maximum (Volumes)
+    static boolean forwardSms;    // send each text she receives to the helper's ntfy topic
     static int endBarPct;         // height of the Baigti panel during a call, % of the screen
     static boolean showWeather;
     static String wxPlace;    // "" = weather not set up
@@ -72,6 +73,7 @@ final class Prefs {
         callButtons = p.getBoolean("callButtons", true);
         callMaxVolume = p.getBoolean("callMaxVolume", true);
         maxVolume = p.getBoolean("maxVolume", true);
+        forwardSms = p.getBoolean("forwardSms", true);
         endBarPct = p.getInt("endBarPct", 46);
         showWeather = p.getBoolean("showWeather", true);
         wxPlace = p.getString("wxPlace", "");
@@ -117,6 +119,7 @@ final class Prefs {
                 .putBoolean("callButtons", callButtons)
                 .putBoolean("callMaxVolume", callMaxVolume)
                 .putBoolean("maxVolume", maxVolume)
+                .putBoolean("forwardSms", forwardSms)
                 .putInt("endBarPct", endBarPct)
                 .putBoolean("showWeather", showWeather)
                 .putString("wxPlace", wxPlace == null ? "" : wxPlace)

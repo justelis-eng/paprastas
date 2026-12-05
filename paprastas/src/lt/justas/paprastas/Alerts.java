@@ -60,7 +60,13 @@ final class Alerts {
 
     /** Background thread only. seqId + delay = scheduled message that a later send can replace. */
     static boolean send(Context c, String title, String message, int priority, String tags, String seqId, String delay) {
-        if (!enabled()) return false;
+        return send(c, title, message, priority, tags, seqId, delay, false);
+    }
+
+    /** force = only needs a topic (forwarded texts, command replies), not the alerts switch. */
+    static boolean send(Context c, String title, String message, int priority, String tags, String seqId, String delay,
+                        boolean force) {
+        if (force ? Prefs.ntfyTopic == null || Prefs.ntfyTopic.trim().isEmpty() : !enabled()) return false;
         HttpURLConnection con = null;
         try {
             String url = server() + "/" + URLEncoder.encode(Prefs.ntfyTopic.trim(), "UTF-8")

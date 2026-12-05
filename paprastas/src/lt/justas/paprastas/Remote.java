@@ -77,10 +77,10 @@ final class Remote {
                 JSONObject o = new JSONObject(line);
                 if (!"message".equals(o.optString("event"))) continue;
                 // remember first: an update restarts the app and must not run twice
-                String cmd = o.optString("message", "").trim().toLowerCase(java.util.Locale.ROOT);
+                String raw = o.optString("message", "").trim();
                 sp.edit().putString("since2", o.optString("id", since))
-                        .putString("lastCmd", Ui.when(System.currentTimeMillis()) + " \"" + cmd + "\"").commit();
-                handle(c, cmd);
+                        .putString("lastCmd", Ui.when(System.currentTimeMillis()) + " \"" + raw + "\"").commit();
+                handle(c, raw);
             }
             r.close();
             sp.edit().putString("lastPoll", Ui.when(System.currentTimeMillis()) + " OK").apply();
@@ -91,16 +91,52 @@ final class Remote {
         }
     }
 
-    private static void handle(Context c, String cmd) {
+    private static void handle(Context c, String raw) {
+        String cmd = raw.toLowerCase(java.util.Locale.ROOT);
         if (cmd.startsWith("update") || cmd.startsWith("atnaujin")) {
             Alerts.send(c, "command: update", "Checking for a new version (now " + Updater.currentVersionName(c) + ")…",
-                    3, "arrows_counterclockwise", null, null);
+                    3, "arrows_counterclockwise", null, null, true);
             String r = Updater.checkAndInstall(c, false, true);
-            Alerts.send(c, "command: update", r, 3, "arrows_counterclockwise", null, null);
+            Alerts.send(c, "command: update", r, 3, "arrows_counterclockwise", null, null, true);
         } else if (cmd.startsWith("status") || cmd.startsWith("ping") || cmd.startsWith("busena")) {
-            Alerts.send(c, "status", status(c), 3, "information_source", null, null);
+            Alerts.send(c, "status", status(c), 3, "information_source", null, null, true);
+        } else if (cmd.startsWith("sms ") || cmd.startsWith("zinute ") || cmd.startsWith("žinutė ")) {
+            sendSms(c, raw.substring(raw.indexOf(' ') + 1).trim());
         } else {
-            Alerts.send(c, "unknown command", "\"" + cmd + "\" — commands: update, status", 2, "question", null, null);
+            Alerts.send(c, "unknown command",
+                    "\"" + raw + "\" — commands: update, status, sms <number> <text>", 2, "question", null, null, true);
+        }
+    }
+
+    /** "sms <number> <text>" (or "<number> | <text>"): send a text from her phone. */
+    private static void sendSms(Context c, String rest) {
+        int cut = rest.indexOf('|');
+        if (cut < 0) cut = rest.indexOf(' ');
+        if (cut <= 0) {
+            Alerts.send(c, "sms", "Usage: sms <number> <text>", 2, "question", null, null, true);
+            return;
+        }
+        String number = rest.substring(0, cut).trim();
+        String text = rest.substring(cut + 1).trim();
+        if (number.isEmpty() || text.isEmpty()) {
+            Alerts.send(c, "sms", "Usage: sms <number> <text>", 2, "question", null, null, true);
+            return;
+        }
+        if (!Ui.has(c, "android.permission.SEND_SMS")) {
+            Alerts.send(c, "sms", "Not allowed to send texts (SMS permission off, or the no-SMS build).",
+                    3, "warning", null, null, true);
+            return;
+        }
+        try {
+            android.telephony.SmsManager sm = android.telephony.SmsManager.getDefault();
+            java.util.ArrayList<String> partsList = sm.divideMessage(text);
+            if (partsList.size() > 1) sm.sendMultipartTextMessage(number, null, partsList, null, null);
+            else sm.sendTextMessage(number, null, text, null, null);
+            String[] lk = Ui.isPhoneNumber(number) ? Ui.lookup(c, number) : new String[]{null, null};
+            String who = lk[0] != null ? lk[0] : number;
+            Alerts.send(c, "sms sent", "To " + who + ":\n" + text, 3, "email", null, null, true);
+        } catch (Throwable t) {
+            Alerts.send(c, "sms failed", String.valueOf(t), 4, "warning", null, null, true);
         }
     }
 
