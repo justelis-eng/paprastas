@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.content.Intent;
 import android.os.Bundle;
 import android.provider.Telephony;
 import android.text.Layout;
@@ -33,6 +34,10 @@ public class MessagesActivity extends Activity {
         String address, body;
         long date;
         boolean isNew;
+        // picture message (MMS)
+        List<android.net.Uri> images = new ArrayList<android.net.Uri>();
+        List<String> imageTypes = new ArrayList<String>();
+        boolean saved;
     }
 
     private List<Msg> msgs = new ArrayList<Msg>();
@@ -42,7 +47,9 @@ public class MessagesActivity extends Activity {
     private TextView sender, meta, body, message;
     private FrameLayout bodyBox;
     private android.widget.ScrollView bodyScroll;
-    private BigButton newer, older, callBack;
+    private LinearLayout bodyContent, imageBox;
+    private BigButton save;
+    private BigButton newer, older, callBack, reply;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -83,8 +90,25 @@ public class MessagesActivity extends Activity {
         // Text is sized to fit the box (fitBody); scrolling is only a last resort for very long ones
         bodyScroll = new android.widget.ScrollView(this);
         bodyScroll.setVerticalScrollBarEnabled(true);
-        bodyScroll.addView(body, new FrameLayout.LayoutParams(-1, -2));
+        bodyContent = new LinearLayout(this);
+        bodyContent.setOrientation(LinearLayout.VERTICAL);
+        imageBox = new LinearLayout(this);
+        imageBox.setOrientation(LinearLayout.VERTICAL);
+        bodyContent.addView(imageBox, new LinearLayout.LayoutParams(-1, -2));
+        bodyContent.addView(body, new LinearLayout.LayoutParams(-1, -2));
+        bodyScroll.addView(bodyContent, new FrameLayout.LayoutParams(-1, -2));
         bodyBox.addView(bodyScroll, new FrameLayout.LayoutParams(-1, -1));
+        // Picture messages: save the pictures to her photos
+        save = new BigButton(this).set(Icons.PHOTO_LIBRARY, "Išsaugoti nuotrauką", Ui.PURPLE, Color.WHITE)
+                .sizes(30, 24).inline(true);
+        save.onTap(new BigButton.Action() {
+            @Override
+            public void run() {
+                saveImages();
+            }
+        });
+        save.setVisibility(View.GONE);
+        bodyBox.addView(save, new FrameLayout.LayoutParams(-1, Ui.dp(this, 64), Gravity.BOTTOM));
         bodyBox.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override
             public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
@@ -131,13 +155,22 @@ public class MessagesActivity extends Activity {
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(0, -1, 1f);
         op.leftMargin = gap;
         nav.addView(older, op);
-        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, Ui.dp(this, 110));
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, Ui.dp(this, 96));
         np.topMargin = Ui.dp(this, 14);
         col.addView(nav, np);
 
-        LinearLayout bottom = new LinearLayout(this);
-        bottom.setOrientation(LinearLayout.HORIZONTAL);
-        callBack = new BigButton(this).set(Icons.CALL, "Skambinti", Ui.GREEN, Color.WHITE).sizes(36, 24).inline(true);
+        // Atsakyti | Skambinti
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        reply = new BigButton(this).set(Icons.CHAT, "Atsakyti", Ui.ORANGE, Color.WHITE).sizes(36, 26).inline(true);
+        reply.onTap(new BigButton.Action() {
+            @Override
+            public void run() {
+                if (index >= msgs.size()) return;
+                replyTo(msgs.get(index).address);
+            }
+        });
+        callBack = new BigButton(this).set(Icons.CALL, "Skambinti", Ui.GREEN, Color.WHITE).sizes(36, 26).inline(true);
         callBack.onTap(new BigButton.Action() {
             @Override
             public void run() {
@@ -154,21 +187,89 @@ public class MessagesActivity extends Activity {
                 finish();
             }
         });
-        bottom.addView(callBack, new LinearLayout.LayoutParams(0, -1, 1f));
+        actions.addView(reply, new LinearLayout.LayoutParams(0, -1, 1f));
         LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(0, -1, 1f);
         kp.leftMargin = gap;
-        bottom.addView(back, kp);
-        LinearLayout.LayoutParams bottomP = new LinearLayout.LayoutParams(-1, Ui.dp(this, 90));
-        bottomP.topMargin = gap;
-        col.addView(bottom, bottomP);
+        actions.addView(callBack, kp);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, Ui.dp(this, 80));
+        ap.topMargin = gap;
+        col.addView(actions, ap);
+        LinearLayout.LayoutParams backP = new LinearLayout.LayoutParams(-1, Ui.dp(this, 66));
+        backP.topMargin = gap;
+        col.addView(back, backP);
 
         BigButton.matchLabels(newer, older);
-        BigButton.matchLabels(callBack, back);
+        BigButton.matchLabels(reply, callBack);
 
         setContentView(root);
         newer.setEnabled(false);
         older.setEnabled(false);
         callBack.setEnabled(false);
+        reply.setEnabled(false);
+    }
+
+    private android.graphics.Bitmap decode(android.net.Uri u, int maxW) {
+        try {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            java.io.InputStream in = getContentResolver().openInputStream(u);
+            android.graphics.BitmapFactory.decodeStream(in, null, o);
+            if (in != null) in.close();
+            int sample = 1;
+            while (o.outWidth / (sample * 2) >= maxW) sample *= 2;
+            o.inJustDecodeBounds = false;
+            o.inSampleSize = sample;
+            in = getContentResolver().openInputStream(u);
+            android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeStream(in, null, o);
+            if (in != null) in.close();
+            return b;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void showSaved(boolean saved) {
+        if (saved) save.set(Icons.CHECK, "Išsaugota", 0xFF6B7385, Color.WHITE);
+        else save.set(Icons.PHOTO_LIBRARY, "Išsaugoti nuotrauką", Ui.PURPLE, Color.WHITE);
+    }
+
+    /** Copies the pictures of the shown message into her photos (Nuotraukos). */
+    private void saveImages() {
+        if (index >= msgs.size()) return;
+        final Msg m = msgs.get(index);
+        if (m.images.isEmpty() || m.saved) return;
+        save.set(Icons.PHOTO_LIBRARY, "Saugoma…", Ui.PURPLE, Color.WHITE);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = true;
+                for (int i = 0; i < m.images.size(); i++) {
+                    ok &= Mms.saveImage(getApplicationContext(), m.images.get(i), m.imageTypes.get(i), m.date, i + 1);
+                }
+                final boolean done = ok;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        m.saved = done;
+                        if (isDestroyed() || index >= msgs.size() || msgs.get(index) != m) return;
+                        if (done) showSaved(true);
+                        else save.set(Icons.WARNING, "Nepavyko", Ui.RED, Color.WHITE);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Opens the phone's messages app on a new message to this number (she types and sends there). */
+    private void replyTo(String number) {
+        Intent i = new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(number)));
+        String pkg = android.provider.Telephony.Sms.getDefaultSmsPackage(this);
+        if (pkg != null) i.setPackage(pkg);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (!Ui.start(this, i)) {
+            i.setPackage(null);
+            Ui.start(this, i);
+        }
     }
 
     @Override
@@ -213,6 +314,24 @@ public class MessagesActivity extends Activity {
                 } finally {
                     if (c != null) c.close();
                 }
+                // picture messages (MMS), merged in by date
+                for (Mms.Message mm : Mms.inbox(MessagesActivity.this, 60)) {
+                    Msg m = new Msg();
+                    m.address = mm.address;
+                    m.body = mm.text;
+                    m.date = mm.date;
+                    m.isNew = !mm.read && m.date > seenBefore;
+                    m.images.addAll(mm.images);
+                    m.imageTypes.addAll(mm.imageTypes);
+                    list.add(m);
+                }
+                java.util.Collections.sort(list, new java.util.Comparator<Msg>() {
+                    @Override
+                    public int compare(Msg a, Msg b) {
+                        return a.date == b.date ? 0 : a.date > b.date ? -1 : 1;
+                    }
+                });
+                while (list.size() > MAX) list.remove(list.size() - 1);
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
@@ -235,6 +354,7 @@ public class MessagesActivity extends Activity {
             newer.setEnabled(false);
             older.setEnabled(false);
             callBack.setEnabled(false);
+            reply.setEnabled(false);
             showMessage("Žinučių nėra");
             return;
         }
@@ -251,17 +371,47 @@ public class MessagesActivity extends Activity {
             meta.setTextColor(Theme.text2);
         }
         body.setText(m.body);
+        body.setVisibility(m.body.isEmpty() && !m.images.isEmpty() ? View.GONE : View.VISIBLE);
+        imageBox.removeAllViews();
+        int boxW = Math.max(Ui.dp(this, 200), bodyBox.getWidth());
+        for (android.net.Uri u : m.images) {
+            android.widget.ImageView iv = new android.widget.ImageView(this);
+            iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            iv.setImageBitmap(decode(u, boxW));
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, Ui.dp(this, 200));
+            ip.bottomMargin = Ui.dp(this, 10);
+            imageBox.addView(iv, ip);
+        }
+        save.setVisibility(m.images.isEmpty() ? View.GONE : View.VISIBLE);
+        showSaved(m.saved);
         fitBody();
         newer.setEnabled(index > 0);
         older.setEnabled(index < msgs.size() - 1);
         callBack.setEnabled(Ui.isPhoneNumber(m.address));
+        reply.setEnabled(Ui.isPhoneNumber(m.address));
     }
 
     /** Biggest text size (34 → 14) at which the whole message fits without scrolling. */
     private void fitBody() {
         final int w = bodyBox.getWidth() - bodyBox.getPaddingLeft() - bodyBox.getPaddingRight();
-        final int h = bodyBox.getHeight() - bodyBox.getPaddingTop() - bodyBox.getPaddingBottom();
-        if (w <= 0 || h <= 0) return; // the layout listener calls again once the box has a size
+        final int boxH = bodyBox.getHeight() - bodyBox.getPaddingTop() - bodyBox.getPaddingBottom();
+        if (w <= 0 || boxH <= 0) return; // the layout listener calls again once the box has a size
+        int h = boxH;
+        if (imageBox.getChildCount() > 0) {
+            // pictures on top (60 % of the box, or all of it without text), "Išsaugoti" at the bottom
+            int saveH = Ui.dp(this, 64 + 10);
+            bodyContent.setPadding(0, 0, 0, saveH);
+            int avail = boxH - saveH;
+            boolean noText = body.getVisibility() != View.VISIBLE;
+            int imgH = noText ? avail - Ui.dp(this, 10) : avail * 6 / 10;
+            for (int i = 0; i < imageBox.getChildCount(); i++) {
+                imageBox.getChildAt(i).getLayoutParams().height = Math.max(Ui.dp(this, 80), imgH);
+            }
+            imageBox.requestLayout();
+            h = Math.max(Ui.dp(this, 60), avail - imgH - Ui.dp(this, 10));
+        } else {
+            bodyContent.setPadding(0, 0, 0, 0);
+        }
         float d = getResources().getDisplayMetrics().density;
         float scale = Prefs.textScale / 100f;
         TextPaint tp = new TextPaint(body.getPaint());

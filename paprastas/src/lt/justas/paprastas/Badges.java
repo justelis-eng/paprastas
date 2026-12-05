@@ -36,7 +36,7 @@ final class Badges {
             cur = c.getContentResolver().query(Telephony.Sms.Inbox.CONTENT_URI, new String[]{Telephony.Sms._ID},
                     Telephony.Sms.READ + "=0 AND " + Telephony.Sms.DATE + ">?",
                     new String[]{String.valueOf(seen)}, null);
-            return cur == null ? 0 : cur.getCount();
+            return (cur == null ? 0 : cur.getCount()) + Mms.unreadSince(c, seen);
         } catch (Exception e) {
             return 0;
         } finally {

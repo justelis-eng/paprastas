@@ -523,6 +523,7 @@ public class HomeActivity extends Activity {
         try {
             if (Ui.has(this, Manifest.permission.READ_SMS)) {
                 getContentResolver().registerContentObserver(Telephony.Sms.CONTENT_URI, true, changes);
+                getContentResolver().registerContentObserver(Telephony.Mms.CONTENT_URI, true, changes);
             }
         } catch (Exception ignored) {
         }
