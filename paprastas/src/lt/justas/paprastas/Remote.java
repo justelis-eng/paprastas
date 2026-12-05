@@ -51,11 +51,17 @@ final class Remote {
         String topic = topic();
         if (topic.isEmpty()) return;
         SharedPreferences sp = c.getSharedPreferences("remote", Context.MODE_PRIVATE);
-        String since = sp.getString("since", null);
+        String since = sp.getString("since2", null);
         if (since == null) {
-            // first time: only commands sent from now on
-            since = String.valueOf(System.currentTimeMillis() / 1000L);
-            sp.edit().putString("since", since).apply();
+            // First time: commands sent since this version was installed (and 10 min before),
+            // so a command sent right after updating is not skipped.
+            long from = System.currentTimeMillis();
+            try {
+                from = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+            } catch (Throwable ignored) {
+            }
+            since = String.valueOf(from / 1000L - 600);
+            sp.edit().putString("since2", since).apply();
         }
         HttpURLConnection con = null;
         try {
@@ -71,11 +77,15 @@ final class Remote {
                 JSONObject o = new JSONObject(line);
                 if (!"message".equals(o.optString("event"))) continue;
                 // remember first: an update restarts the app and must not run twice
-                sp.edit().putString("since", o.optString("id", since)).commit();
-                handle(c, o.optString("message", "").trim().toLowerCase(java.util.Locale.ROOT));
+                String cmd = o.optString("message", "").trim().toLowerCase(java.util.Locale.ROOT);
+                sp.edit().putString("since2", o.optString("id", since))
+                        .putString("lastCmd", Ui.when(System.currentTimeMillis()) + " \"" + cmd + "\"").commit();
+                handle(c, cmd);
             }
             r.close();
-        } catch (Throwable ignored) {
+            sp.edit().putString("lastPoll", Ui.when(System.currentTimeMillis()) + " OK").apply();
+        } catch (Throwable t) {
+            sp.edit().putString("lastPoll", Ui.when(System.currentTimeMillis()) + " failed: " + t).apply();
         } finally {
             if (con != null) con.disconnect();
         }
@@ -92,6 +102,13 @@ final class Remote {
         } else {
             Alerts.send(c, "unknown command", "\"" + cmd + "\" — commands: update, status", 2, "question", null, null);
         }
+    }
+
+    /** For the helper screen: when commands were last checked, and the last command. */
+    static String info(Context c) {
+        SharedPreferences sp = c.getSharedPreferences("remote", Context.MODE_PRIVATE);
+        return "Commands last checked: " + sp.getString("lastPoll", "not yet")
+                + "\nLast command: " + sp.getString("lastCmd", "none");
     }
 
     private static String status(Context c) {

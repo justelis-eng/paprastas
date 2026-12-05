@@ -437,6 +437,7 @@ public class AdminActivity extends Activity {
         add(label("Remote commands: in the ntfy app also subscribe to \"" + Remote.topic() + "\" and send "
                 + "\"update\" (install a new version now) or \"status\". The phone checks when her home screen "
                 + "opens and about every 15 minutes; the answer comes on the alert topic.", 13, false));
+        add(label(Remote.info(this), 13, false));
         updateAlertViews();
 
         section(Icons.SYSTEM_UPDATE, Ui.PURPLE, "Updates", "Version " + Updater.currentVersionName(this) + ", installs itself from GitHub");
