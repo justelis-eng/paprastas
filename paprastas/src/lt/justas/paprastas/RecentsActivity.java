@@ -9,12 +9,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Recent calls, one row per person (their latest call), newest first. Tap a row to call back. */
+/** Recent calls, one row per person (their latest call), newest first. Tap a row to see all calls with that person. */
 public class RecentsActivity extends ListScreen {
 
     private static final int MAX = 60;     // people shown
     private static final int SCAN = 1000;  // calls read from the log
-    private static final int REJECTED_TYPE = 5;   // CallLog.Calls.REJECTED_TYPE (API 24)
 
     private boolean asked;
 
@@ -53,7 +52,7 @@ public class RecentsActivity extends ListScreen {
 
     /** All calls with one person, shown as one row at the time of the latest call. */
     private static final class Group {
-        String label, number, photo;
+        String key, label, number, photo;
         int type;          // latest call
         long date;         // latest call
         int missedRun;     // missed calls since the last answered / made call with this person
@@ -76,10 +75,7 @@ public class RecentsActivity extends ListScreen {
                 int type = c.getInt(1);
                 long date = c.getLong(2);
                 String cached = c.getString(3);
-                if (type != CallLog.Calls.MISSED_TYPE && type != CallLog.Calls.INCOMING_TYPE
-                        && type != CallLog.Calls.OUTGOING_TYPE && type != REJECTED_TYPE) {
-                    continue; // voicemail, blocked, etc.
-                }
+                if (CallKind.of(type) == null) continue; // voicemail, blocked, etc.
 
                 boolean callable = Ui.isPhoneNumber(number);
                 String[] lk = null;
@@ -91,12 +87,13 @@ public class RecentsActivity extends ListScreen {
                     }
                 }
                 String name = lk != null && lk[0] != null ? lk[0] : (cached != null && !cached.isEmpty() ? cached : null);
-                String key = name != null ? "n:" + name : callable ? "d:" + lastDigits(number) : "unknown";
+                String key = CallKind.personKey(name, number);
 
                 Group g = byKey.get(key);
                 if (g == null) {
                     if (groups.size() >= MAX) continue;
                     g = new Group();
+                    g.key = key;
                     g.label = name != null ? name : (callable ? number : "Nežinomas numeris");
                     g.number = number;
                     g.photo = lk != null ? lk[1] : null;
@@ -118,47 +115,18 @@ public class RecentsActivity extends ListScreen {
 
         List<Item> out = new ArrayList<Item>();
         for (final Group g : groups) {
-            String icon, what;
-            int color;
-            if (g.type == CallLog.Calls.MISSED_TYPE) {
-                icon = Icons.CALL_MISSED;
-                what = g.missedRun > 1 ? Ui.lt(g.missedRun, "praleistas", "praleisti", "praleistų") : "Praleistas";
-                color = Ui.RED;
-            } else if (g.type == CallLog.Calls.INCOMING_TYPE) {
-                icon = Icons.CALL_RECEIVED;
-                what = "Skambino jums";
-                color = Ui.TEAL;
-            } else if (g.type == CallLog.Calls.OUTGOING_TYPE) {
-                icon = Icons.CALL_MADE;
-                what = "Skambinote jūs";
-                color = Ui.BLUE;
-            } else {
-                icon = Icons.BLOCK;
-                what = "Atmestas";
-                color = 0xFF6B7385;
-            }
-            BigButton.Action action = null;
-            if (g.callable) {
-                action = new BigButton.Action() {
-                    @Override
-                    public void run() {
-                        Ui.dial(RecentsActivity.this, g.label, g.number, g.photo);
-                    }
-                };
-            }
+            final CallKind kind = CallKind.of(g.type);
+            String what = g.type == CallLog.Calls.MISSED_TYPE && g.missedRun > 1
+                    ? Ui.lt(g.missedRun, "praleistas", "praleisti", "praleistų") : kind.what;
+            BigButton.Action action = new BigButton.Action() {
+                @Override
+                public void run() {
+                    PersonCallsActivity.open(RecentsActivity.this, g.key, g.label, g.callable ? g.number : null, g.photo);
+                }
+            };
             // the circle shows the call type (missed / received / made), not the contact photo
-            out.add(new Item(icon, g.label, what + " · " + Ui.when(g.date), color, action));
+            out.add(new Item(kind.icon, g.label, what + " · " + Ui.when(g.date), kind.color, action));
         }
         return out;
-    }
-
-    /** Same number written as +370 6… or 86…: compare the last 8 digits. */
-    private static String lastDigits(String number) {
-        StringBuilder d = new StringBuilder();
-        for (int i = 0; i < number.length(); i++) {
-            char ch = number.charAt(i);
-            if (ch >= '0' && ch <= '9') d.append(ch);
-        }
-        return d.length() > 8 ? d.substring(d.length() - 8) : d.toString();
     }
 }

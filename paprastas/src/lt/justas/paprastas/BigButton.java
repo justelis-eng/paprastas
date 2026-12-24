@@ -196,7 +196,7 @@ class BigButton extends View {
     public boolean onTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                if (!isEnabled()) return true;
+                if (!isEnabled() || action == null) return true; // nothing to do: no press effect
                 downAt = e.getEventTime();
                 removeCallbacks(heldTooLong);
                 postDelayed(heldTooLong, Prefs.maxTapMs);

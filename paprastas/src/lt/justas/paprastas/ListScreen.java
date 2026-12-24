@@ -57,6 +57,15 @@ abstract class ListScreen extends Activity {
         return null;
     }
 
+    int middleColor() {
+        return Ui.BLUE;
+    }
+
+    /** true = the middle button gets its own full-width row above Grįžti instead of sharing it. */
+    boolean middleWide() {
+        return false;
+    }
+
     void onMiddle() {
     }
 
@@ -135,13 +144,21 @@ abstract class ListScreen extends Activity {
         bottom.setOrientation(LinearLayout.HORIZONTAL);
         if (middleLabel() != null) {
             // e.g. "Raidė": next to Grįžti, so the arrows above keep room for big text
-            middle = new BigButton(this).set(middleIcon(), middleLabel(), Ui.BLUE, Color.WHITE).sizes(36, 28).inline(true);
+            middle = new BigButton(this).set(middleIcon(), middleLabel(), middleColor(), Color.WHITE).sizes(36, 28).inline(true);
             middle.onTap(new BigButton.Action() {
                 @Override
                 public void run() {
                     onMiddle();
                 }
             });
+        }
+        if (middle != null && middleWide()) {
+            LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 76));
+            wp.topMargin = gap;
+            col.addView(middle, wp);
+            bottom.addView(back, new LinearLayout.LayoutParams(0, -1, 1f));
+            back.sizes(36, 28);
+        } else if (middle != null) {
             bottom.addView(middle, new LinearLayout.LayoutParams(0, -1, 1f));
             LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(0, -1, 1f);
             kp.leftMargin = gap;
